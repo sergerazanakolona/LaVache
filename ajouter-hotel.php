@@ -7,63 +7,71 @@ require_once 'auth.php';
 requireRole('admin');
 require_once 'config.php';
 
+if (empty($_SESSION['csrf_token'])) {
+    $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
+}
+
 $message = '';
 $error = '';
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
-    $nom         = trim($_POST['nom'] ?? '');
-    $etoiles     = intval($_POST['etoiles'] ?? 3);
-    $adresse     = trim($_POST['adresse'] ?? '');
-    $code_postal = trim($_POST['code_postal'] ?? '');
-    $ville       = trim($_POST['ville'] ?? 'Paris');
-    $telephone   = trim($_POST['telephone'] ?? '');
-    $email_hotel = trim($_POST['email_hotel'] ?? '');
-    $url         = trim($_POST['url'] ?? '');
-    $logo        = trim($_POST['logo'] ?? 'vache.png');
-
-    // Compte hôtelier (optionnel)
-    $email_user  = trim($_POST['email_user'] ?? '');
-    $nom_user    = trim($_POST['nom_user'] ?? '');
-    $prenom_user = trim($_POST['prenom_user'] ?? '');
-    $password    = $_POST['password'] ?? 'password';
-
-    if ($nom === '' || $adresse === '') {
-        $error = 'Le nom et l\'adresse de l\'hôtel sont obligatoires.';
+    $token = $_POST['csrf_token'] ?? '';
+    if (!hash_equals($_SESSION['csrf_token'], $token)) {
+        $error = 'Jeton de sécurité invalide. Veuillez recharger la page.';
     } else {
-        try {
-            $pdo->beginTransaction();
+        $nom         = trim($_POST['nom'] ?? '');
+        $etoiles     = intval($_POST['etoiles'] ?? 3);
+        $adresse     = trim($_POST['adresse'] ?? '');
+        $code_postal = trim($_POST['code_postal'] ?? '');
+        $ville       = trim($_POST['ville'] ?? 'Paris');
+        $telephone   = trim($_POST['telephone'] ?? '');
+        $email_hotel = trim($_POST['email_hotel'] ?? '');
+        $url         = trim($_POST['url'] ?? '');
+        $logo        = trim($_POST['logo'] ?? 'vache.png');
 
-            $user_id = null;
+        // Compte hôtelier (optionnel)
+        $email_user  = trim($_POST['email_user'] ?? '');
+        $nom_user    = trim($_POST['nom_user'] ?? '');
+        $prenom_user = trim($_POST['prenom_user'] ?? '');
+        $password    = $_POST['password'] ?? 'password';
 
-            // Créer le compte hôtelier si email fourni
-            if ($email_user !== '') {
-                $hash = password_hash($password, PASSWORD_DEFAULT);
+        if ($nom === '' || $adresse === '') {
+            $error = 'Le nom et l\'adresse de l\'hôtel sont obligatoires.';
+        } else {
+            try {
+                $pdo->beginTransaction();
+
+                $user_id = null;
+
+                // Créer le compte hôtelier si email fourni
+                if ($email_user !== '') {
+                    $hash = password_hash($password, PASSWORD_DEFAULT);
+                    $stmt = $pdo->prepare("
+                        INSERT INTO users (email, password, role, nom, prenom, telephone)
+                        VALUES (?, ?, 'hotelier', ?, ?, ?)
+                    ");
+                    $stmt->execute([$email_user, $hash, $nom_user, $prenom_user, $telephone]);
+                    $user_id = $pdo->lastInsertId();
+                } else {
+                    // Sinon rattacher à un hôtelier existant (id=2 par défaut en test)
+                    $user_id = 2;
+                }
+
                 $stmt = $pdo->prepare("
-                    INSERT INTO users (email, password, role, nom, prenom, telephone)
-                    VALUES (?, ?, 'hotelier', ?, ?, ?)
+                    INSERT INTO hotels (user_id, nom, etoiles, adresse, code_postal, ville, telephone, email, url, logo)
+                    VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                 ");
-                $stmt->execute([$email_user, $hash, $nom_user, $prenom_user, $telephone]);
-                $user_id = $pdo->lastInsertId();
-            } else {
-                // Sinon rattacher à un hôtelier existant (id=2 par défaut en test)
-                // Tu pourras plus tard choisir dans une liste
-                $user_id = 2;
+                $stmt->execute([
+                    $user_id, $nom, $etoiles, $adresse, $code_postal, $ville,
+                    $telephone, $email_hotel, $url, $logo
+                ]);
+
+                $pdo->commit();
+                $message = 'Hôtel préenregistré avec succès.';
+            } catch (PDOException $e) {
+                $pdo->rollBack();
+                $error = 'Erreur : ' . $e->getMessage();
             }
-
-            $stmt = $pdo->prepare("
-                INSERT INTO hotels (user_id, nom, etoiles, adresse, code_postal, ville, telephone, email, url, logo)
-                VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
-            ");
-            $stmt->execute([
-                $user_id, $nom, $etoiles, $adresse, $code_postal, $ville,
-                $telephone, $email_hotel, $url, $logo
-            ]);
-
-            $pdo->commit();
-            $message = 'Hôtel préenregistré avec succès.';
-        } catch (PDOException $e) {
-            $pdo->rollBack();
-            $error = 'Erreur : ' . $e->getMessage();
         }
     }
 }
@@ -77,14 +85,30 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
   <style>
+    :root { --row-max: 1400px; }
     body { background-color: #f0f2f5; }
-    .sidebar { width: 260px; min-height: 100vh; background: #0d6efd; }
-    .sidebar .nav-link { color: rgba(255,255,255,0.85); border-radius: 0.5rem; margin-bottom: 0.25rem; }
-    .sidebar .nav-link:hover, .sidebar .nav-link.active { background: rgba(255,255,255,0.15); color: white; }
+    .sidebar {
+      width: 260px;
+      min-height: calc(100vh - 56px);
+      background: #0d6efd;
+      flex-shrink: 0;
+    }
+    .sidebar .nav-link {
+      color: rgba(255,255,255,0.85);
+      border-radius: 0.5rem;
+      margin-bottom: 0.25rem;
+    }
+    .sidebar .nav-link:hover,
+    .sidebar .nav-link.active {
+      background: rgba(255,255,255,0.15);
+      color: white;
+    }
     .logo-admin { width: 40px; height: 40px; object-fit: contain; }
   </style>
 </head>
 <body>
+  <?php require_once 'nav.php'; ?>
+
   <div class="d-flex">
     <div class="sidebar text-white p-3">
       <div class="d-flex align-items-center gap-2 mb-4 px-2">
@@ -93,11 +117,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
       </div>
       <nav class="nav flex-column">
         <a class="nav-link" href="admin.php"><i class="bi bi-speedometer2 me-2"></i> Tableau de bord</a>
-        <a class="nav-link active" href="hotels.php"><i class="bi bi-building me-2"></i> Hôtels</a>
-        <a class="nav-link" href="utilisateurs.php"><i class="bi bi-people me-2"></i> Utilisateurs</a>
-        <a class="nav-link" href="ajouter-hotel.php"><i class="bi bi-plus-circle me-2"></i> Ajouter un hôtel</a>
+        <a class="nav-link" href="hotels.php"><i class="bi bi-building me-2"></i> Hôtels</a>
+        <a class="nav-link active" href="ajouter-hotel.php"><i class="bi bi-plus-circle me-2"></i> Ajouter un hôtel</a>
+        <a class="nav-link" href="admin-publier-offre.php"><i class="bi bi-tag me-2"></i> Publier une offre</a>
+        <a class="nav-link" href="hotelier.php"><i class="bi bi-shop me-2"></i> Espace hôtelier</a>
+        <a class="nav-link" href="admin_commissions.php"><i class="bi bi-percent me-2"></i> Commissions</a>
         <hr class="border-light my-3">
-        <a class="nav-link" href="logout.php"><i class="bi bi-box-arrow-left me-2"></i> Déconnexion</a>
+        <form method="post" action="logout.php" class="m-0">
+          <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($_SESSION['csrf_token'] ?? '', ENT_QUOTES, 'UTF-8') ?>">
+          <button type="submit" class="nav-link w-100 text-start border-0 bg-transparent">
+            <i class="bi bi-box-arrow-left me-2"></i> Déconnexion
+          </button>
+        </form>
       </nav>
     </div>
 
@@ -105,15 +136,16 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
       <h4 class="mb-4">Préenregistrer un hôtel</h4>
 
       <?php if ($message): ?>
-        <div class="alert alert-success"><?= htmlspecialchars($message) ?></div>
+        <div class="alert alert-success"><?= htmlspecialchars($message, ENT_QUOTES, 'UTF-8') ?></div>
       <?php endif; ?>
       <?php if ($error): ?>
-        <div class="alert alert-danger"><?= htmlspecialchars($error) ?></div>
+        <div class="alert alert-danger"><?= htmlspecialchars($error, ENT_QUOTES, 'UTF-8') ?></div>
       <?php endif; ?>
 
       <div class="card shadow-sm">
         <div class="card-body">
           <form method="POST">
+            <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($_SESSION['csrf_token'], ENT_QUOTES, 'UTF-8') ?>">
             <h5 class="mb-3">Informations hôtel</h5>
             <div class="row g-3">
               <div class="col-md-8">
@@ -193,5 +225,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
       </div>
     </div>
   </div>
+
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 </body>
 </html>

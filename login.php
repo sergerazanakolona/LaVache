@@ -1,64 +1,140 @@
 <?php
 // =============================================
-// login.php - Connexion utilisateur
+// login.php
+// Authentification sécurisée, liste blanche et redirection par rôle
 // =============================================
 
 session_start();
 require_once 'config.php';
 
-// On accepte uniquement les requêtes POST
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
-    header('Location: connexion.html');
+    header('Location: connexion.php');
     exit;
 }
 
-$email    = trim($_POST['email'] ?? '');
-$password = $_POST['password'] ?? '';
-
-// Validation simple
-if (empty($email) || empty($password)) {
-    echo "<script>
-            alert('Email et mot de passe obligatoires');
-            window.location.href = 'connexion.html';
-          </script>";
-    exit;
+/**
+ * Retourne la page d'accueil par défaut selon le rôle de l'utilisateur.
+ */
+function defaultPageForRole(string $role): string
+{
+    return match (strtolower(trim($role))) {
+        'admin'    => 'admin.php',
+        'hotelier' => 'hotelier.php',
+        default    => 'utilisateur.php',
+    };
 }
 
-try {
-    // Recherche de l'utilisateur
-    $stmt = $pdo->prepare("SELECT * FROM users WHERE email = ?");
-    $stmt->execute([$email]);
-    $user = $stmt->fetch();
+/**
+ * Valide et nettoie le paramètre `redirect` afin d'autoriser uniquement
+ * une destination locale interne figurant dans la liste blanche.
+ */
+function sanitizeRedirectTarget(string $raw): ?string
+{
+    $target = trim($raw);
+    if ($target === '') {
+        return null;
+    }
 
-    // Vérification du mot de passe
-    if ($user && password_verify($password, $user['password'])) {
+    // Bloque les URL externes, doubles slashs (//evil.com), backslashes et retours à la ligne
+    if (
+        preg_match('#^(https?:)?//#i', $target) ||
+        str_contains($target, '\\') ||
+        preg_match('/[\r\n]/', $target)
+    ) {
+        return null;
+    }
 
-        // Connexion réussie → on crée la session
-        $_SESSION['user_id'] = $user['id'];
-        $_SESSION['email']   = $user['email'];
-        $_SESSION['role']    = $user['role'];
-        $_SESSION['nom']     = $user['nom'];
+    $parts = parse_url($target);
+    if ($parts === false) {
+        return null;
+    }
 
-        // Redirection selon le rôle
-        if ($user['role'] === 'admin') {
-            header('Location: admin.php');
-        } elseif ($user['role'] === 'hotelier') {
-            header('Location: hotelier.php');
-        } else {
-            header('Location: utilisateur.php');
+    $path = $parts['path'] ?? '';
+    $file = basename($path);
+
+    // Liste blanche calquée exactement sur les fichiers de votre dossier
+    $allowedPages = [
+        'admin.php',
+        'admin_commissions.php',
+        'admin-publier-offre.php',
+        'ajouter-hotel.php',
+        'confirmer-vente.php',
+        'connexion.php',
+        'create-offre.php',
+        'hotelier.php',
+        'hotels.php',
+        'index.html',
+        'index.php',
+        'mes-reservations.php',
+        'reserver.php',
+        'utilisateur.html',
+        'utilisateur.php',
+    ];
+
+    if (!in_array($file, $allowedPages, true)) {
+        return null;
+    }
+
+    $safe = $file;
+    if (!empty($parts['query'])) {
+        parse_str($parts['query'], $queryParams);
+        if (!empty($queryParams)) {
+            $safe .= '?' . http_build_query($queryParams);
         }
-        exit;
+    }
 
-    } else {
-        // Identifiants incorrects
-        echo "<script>
-                alert('Email ou mot de passe incorrect');
-                window.location.href = 'connexion.html';
-              </script>";
+    return $safe;
+}
+
+$email        = trim($_POST['email'] ?? '');
+$password     = (string) ($_POST['password'] ?? '');
+$redirectRaw  = (string) ($_POST['redirect'] ?? '');
+$safeRedirect = sanitizeRedirectTarget($redirectRaw);
+
+// Validation basique des champs soumis
+if ($email === '' || !filter_var($email, FILTER_VALIDATE_EMAIL) || $password === '') {
+    $errUrl = 'connexion.php?erreur=1';
+    if ($safeRedirect !== null) {
+        $errUrl .= '&redirect=' . urlencode($safeRedirect);
+    }
+    header('Location: ' . $errUrl);
+    exit;
+}
+
+// Requête préparée PDO (adaptez les noms de colonnes si votre table `users` diffère)
+$stmt = $pdo->prepare("
+    SELECT id, email, password, nom, role
+    FROM users
+    WHERE email = :email
+    LIMIT 1
+");
+$stmt->execute([':email' => $email]);
+$user = $stmt->fetch();
+
+if ($user && password_verify($password, (string) $user['password'])) {
+    session_regenerate_id(true);
+
+    $role = strtolower(trim((string) ($user['role'] ?? 'user')));
+
+    $_SESSION['user_id']  = (int) $user['id'];
+    $_SESSION['user_nom'] = (string) ($user['nom'] ?? $user['email']);
+    $_SESSION['role']     = $role;
+
+    // 1. Si une destination précise était demandée et autorisée, on y retourne
+    if ($safeRedirect !== null && $safeRedirect !== '') {
+        header('Location: ' . $safeRedirect);
         exit;
     }
 
-} catch (PDOException $e) {
-    die("Erreur de connexion : " . $e->getMessage());
+    // 2. Sinon, redirection automatique selon le rôle
+    header('Location: ' . defaultPageForRole($role));
+    exit;
 }
-?>
+
+// Identifiants invalides
+$errUrl = 'connexion.php?erreur=1';
+if ($safeRedirect !== null) {
+    $errUrl .= '&redirect=' . urlencode($safeRedirect);
+}
+header('Location: ' . $errUrl);
+exit;

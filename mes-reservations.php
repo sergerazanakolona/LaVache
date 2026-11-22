@@ -1,35 +1,49 @@
 <?php
 // =============================================
-// mes-reservations.php - Clics à confirmer (Hôtelier)
+// mes-reservations.php - Clics à confirmer (Hôtelier & Admin)
 // =============================================
 
 require_once 'auth.php';
 requireRole('hotelier');
 require_once 'config.php';
 
-$user_id = $_SESSION['user_id'];
+$user_id   = (int) $_SESSION['user_id'];
+$adminView = isAdmin();
 
-// Hôtels de cet hôtelier
-$stmt = $pdo->prepare("SELECT id, nom FROM hotels WHERE user_id = ?");
-$stmt->execute([$user_id]);
-$mesHotels = $stmt->fetchAll();
-$hotel_ids = array_column($mesHotels, 'id');
-
-if (empty($hotel_ids)) {
-    $clics = [];
-} else {
-    $placeholders = implode(',', array_fill(0, count($hotel_ids), '?'));
+if ($adminView) {
+    // L'administrateur accède à tous les hôtels et à tous les clics à confirmer
+    $mesHotels = $pdo->query("SELECT id, nom FROM hotels ORDER BY nom ASC")->fetchAll();
     $sql = "
         SELECT c.*, o.type_chambre, o.prix, h.nom AS hotel_nom
         FROM clics_reservation c
         JOIN offres o ON c.offre_id = o.id
         JOIN hotels h ON c.hotel_id = h.id
-        WHERE c.hotel_id IN ($placeholders)
         ORDER BY c.created_at DESC
     ";
-    $stmt = $pdo->prepare($sql);
-    $stmt->execute($hotel_ids);
-    $clics = $stmt->fetchAll();
+    $clics = $pdo->query($sql)->fetchAll();
+} else {
+    // Hôtels de cet hôtelier uniquement
+    $stmt = $pdo->prepare("SELECT id, nom FROM hotels WHERE user_id = ? ORDER BY nom ASC");
+    $stmt->execute([$user_id]);
+    $mesHotels = $stmt->fetchAll();
+    $hotel_ids = array_column($mesHotels, 'id');
+
+    if (empty($hotel_ids)) {
+        $clics = [];
+    } else {
+        $placeholders = implode(',', array_fill(0, count($hotel_ids), '?'));
+        $sql = "
+            SELECT c.*, o.type_chambre, o.prix, h.nom AS hotel_nom
+            FROM clics_reservation c
+            JOIN offres o ON c.offre_id = o.id
+            JOIN hotels h ON c.hotel_id = h.id
+            WHERE c.hotel_id IN ($placeholders)
+            ORDER BY c.created_at DESC
+        ";
+        $stmt = $pdo->prepare($sql);
+        $stmt->execute($hotel_ids);
+        $clics = $stmt->fetchAll();
+    }
 }
 ?>
 <!DOCTYPE html>
@@ -41,27 +55,17 @@ if (empty($hotel_ids)) {
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
   <style>
+    :root { --row-max: 1140px; }
     body { background-color: #f8f9fa; }
   </style>
 </head>
 <body>
 
-  <nav class="navbar navbar-expand-lg navbar-dark bg-primary">
-    <div class="container">
-      <a class="navbar-brand fw-bold" href="hotelier.php">LaVache</a>
-      <div class="d-flex align-items-center gap-3">
-        <a href="hotelier.php" class="btn btn-outline-light btn-sm">Publier une offre</a>
-        <a href="mes-reservations.php" class="btn btn-light btn-sm">Mes réservations</a>
-        <a href="logout.php" class="btn btn-outline-light btn-sm">
-          <i class="bi bi-box-arrow-right"></i> Déconnexion
-        </a>
-      </div>
-    </div>
-  </nav>
+  <?php require_once 'nav.php'; ?>
 
-  <div class="container py-5">
+  <div class="container py-4">
     <div class="d-flex justify-content-between align-items-center mb-4">
-      <h4 class="mb-0">Clics & réservations à confirmer</h4>
+      <h4 class="mb-0">Clics &amp; réservations à confirmer</h4>
       <span class="badge bg-primary"><?= count($clics) ?> enregistrement(s)</span>
     </div>
 
@@ -92,10 +96,10 @@ if (empty($hotel_ids)) {
               <tbody>
                 <?php foreach ($clics as $c): ?>
                   <tr>
-                    <td><?= date('d/m/Y H:i', strtotime($c['created_at'])) ?></td>
-                    <td><?= htmlspecialchars($c['hotel_nom']) ?></td>
-                    <td><?= htmlspecialchars($c['type_chambre']) ?></td>
-                    <td><?= number_format($c['prix'], 0, ',', ' ') ?> €</td>
+                    <td><?= htmlspecialchars(date('d/m/Y H:i', strtotime((string) $c['created_at'])), ENT_QUOTES, 'UTF-8') ?></td>
+                    <td><?= htmlspecialchars((string) $c['hotel_nom'], ENT_QUOTES, 'UTF-8') ?></td>
+                    <td><?= htmlspecialchars((string) $c['type_chambre'], ENT_QUOTES, 'UTF-8') ?></td>
+                    <td><?= number_format((float) $c['prix'], 0, ',', ' ') ?> €</td>
                     <td>
                       <?php if ($c['statut'] === 'clic'): ?>
                         <span class="badge bg-warning text-dark">En attente</span>
@@ -107,12 +111,12 @@ if (empty($hotel_ids)) {
                     </td>
                     <td>
                       <?php if ($c['statut'] === 'clic'): ?>
-                        <a href="confirmer-vente.php?clic_id=<?= (int)$c['id'] ?>&action=vendue"
+                        <a href="confirmer-vente.php?clic_id=<?= (int) $c['id'] ?>&action=vendue"
                            class="btn btn-sm btn-success"
                            onclick="return confirm('Confirmer que cette chambre a été vendue via LaVache ?');">
                           Vendue
                         </a>
-                        <a href="confirmer-vente.php?clic_id=<?= (int)$c['id'] ?>&action=non_vendue"
+                        <a href="confirmer-vente.php?clic_id=<?= (int) $c['id'] ?>&action=non_vendue"
                            class="btn btn-sm btn-outline-secondary"
                            onclick="return confirm('Marquer comme non vendue ?');">
                           Non vendue
@@ -137,5 +141,6 @@ if (empty($hotel_ids)) {
     <?php endif; ?>
   </div>
 
+  <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
 </body>
 </html>
