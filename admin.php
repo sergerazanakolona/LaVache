@@ -55,7 +55,7 @@ $dernieresOffres = $stmt->fetchAll();
   <style>
     :root {
       --row-max: 1400px;
-      --nav-height: 44px;
+      --nav-height: 48px;
     }
     body {
       background-color: #f0f2f5;
@@ -63,11 +63,54 @@ $dernieresOffres = $stmt->fetchAll();
     }
     .navbar {
       padding-top: max(0.35rem, env(safe-area-inset-top));
+      padding-bottom: 0.35rem;
       z-index: 1030;
     }
     /* Masquer uniquement le bouton sandwich de nav.php */
-    .navbar .navbar-toggler {
+    .navbar .navbar-toggler,
+    .navbar .navbar-brand {
       display: none !important;
+    }
+
+    .nav-admin-meta {
+      display: flex;
+      flex-direction: column;
+      line-height: 1.2;
+      color: #212529;
+    }
+    .nav-admin-top-line {
+      display: flex;
+      align-items: center;
+      gap: 0.4rem;
+      white-space: nowrap;
+    }
+    .nav-admin-title {
+      margin: 0;
+      font-size: 0.94rem;
+      font-weight: 700;
+      color: #dc3545;
+      font-variant: small-caps;
+      letter-spacing: 0.02em;
+      white-space: nowrap;
+    }
+    .nav-admin-sep {
+      color: #9ca3af;
+      font-size: 0.78rem;
+    }
+    .nav-admin-connected {
+      font-size: 0.74rem;
+      font-weight: 500;
+      color: #374151;
+      white-space: nowrap;
+    }
+    .nav-admin-datetime {
+      display: block;
+      margin-top: 0.12rem;
+      font-size: 0.69rem;
+      font-weight: 500;
+      color: #6c757d;
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
     }
 
     .sidebar {
@@ -85,12 +128,6 @@ $dernieresOffres = $stmt->fetchAll();
     .sidebar .nav-link.active {
       background: rgba(255,255,255,0.15);
       color: #fff;
-    }
-
-    .logo-admin {
-      width: 36px;
-      height: 36px;
-      object-fit: contain;
     }
 
     /* 4 cases stats compactes sur une même ligne */
@@ -152,61 +189,6 @@ $dernieresOffres = $stmt->fetchAll();
       gap: 0.55rem;
       min-width: 0;
       flex: 1 1 auto;
-    }
-    .offers-bar-logo {
-      width: 38px;
-      height: 38px;
-      object-fit: contain;
-      border-radius: 0.5rem;
-      background: #fff;
-      border: 1px solid #dee2e6;
-      padding: 2px;
-      flex-shrink: 0;
-    }
-    .offers-bar-text {
-      min-width: 0;
-      line-height: 1.2;
-      flex-shrink: 0;
-    }
-    .offers-bar-top-line {
-      display: flex;
-      align-items: center;
-      gap: 0.4rem;
-      white-space: nowrap;
-    }
-    .offers-bar-title {
-      margin: 0;
-      font-size: 0.94rem;
-      font-weight: 700;
-      color: #dc3545;
-      font-variant: small-caps;
-      letter-spacing: 0.02em;
-      white-space: nowrap;
-    }
-    .offers-bar-sep {
-      color: #9ca3af;
-      font-size: 0.78rem;
-    }
-    .offers-bar-connected {
-      font-size: 0.74rem;
-      font-weight: 500;
-      color: #374151;
-      white-space: nowrap;
-    }
-    .offers-bar-datetime {
-      display: block;
-      margin-top: 0.14rem;
-      font-size: 0.69rem;
-      font-weight: 500;
-      color: #6c757d;
-      font-variant-numeric: tabular-nums;
-      white-space: nowrap;
-    }
-    .offers-bar-divider {
-      width: 1px;
-      height: 26px;
-      background: #c5d9f7;
-      flex-shrink: 0;
     }
     .offers-bar-commissions {
       display: flex;
@@ -429,7 +411,7 @@ $dernieresOffres = $stmt->fetchAll();
     /* Cartes compactes type utilisateur.php */
     .dash-row {
       display: grid;
-      grid-template-columns: minmax(0, 1.4fr) auto auto;
+      grid-template-columns: minmax(0, 1.4fr) auto;
       align-items: center;
       gap: 0.5rem 0.75rem;
       background: #fff;
@@ -507,43 +489,7 @@ $dernieresOffres = $stmt->fetchAll();
       font-weight: 600;
       color: #dc3545;
     }
-    .actions {
-      display: flex;
-      align-items: center;
-      gap: 0.35rem;
-      flex-shrink: 0;
-    }
-    .act {
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      border-radius: 0.5rem;
-      background: #f1f3f5;
-      color: #212529;
-      text-decoration: none;
-      width: 32px;
-      height: 32px;
-      font-size: 0.88rem;
-      border: 1px solid #dee2e6;
-      cursor: pointer;
-    }
-    .act-eye {
-      background: #e7f1ff;
-      color: #0d6efd;
-      border-color: #b6d4fe;
-    }
-    .act-del {
-      background: #fff5f5;
-      color: #dc3545;
-      border-color: #f5c2c7;
-    }
 
-    @media (max-width: 991.98px) {
-      .offers-bar-divider,
-      .offers-bar-commissions {
-        display: none;
-      }
-    }
     @media (max-width: 767.98px) {
       .sidebar {
         display: none;
@@ -562,14 +508,14 @@ $dernieresOffres = $stmt->fetchAll();
       .stat-mini-val {
         font-size: 0.84rem;
       }
-      .offers-bar-title {
+      .nav-admin-title {
         font-size: 0.82rem;
       }
-      .offers-bar-sep,
-      .offers-bar-connected {
+      .nav-admin-sep,
+      .nav-admin-connected {
         font-size: 0.64rem;
       }
-      .offers-bar-datetime {
+      .nav-admin-datetime {
         font-size: 0.6rem;
       }
       .filter-search {
@@ -586,7 +532,7 @@ $dernieresOffres = $stmt->fetchAll();
         font-size: 0.83rem;
       }
       .dash-row {
-        grid-template-columns: minmax(0, 1fr) auto auto;
+        grid-template-columns: minmax(0, 1fr) auto;
         padding: 0.45rem 0.55rem;
         gap: 0.4rem;
       }
@@ -599,12 +545,22 @@ $dernieresOffres = $stmt->fetchAll();
 <body>
   <?php require_once 'nav.php'; ?>
 
+  <div class="navbar bg-white border-bottom px-2 px-md-3">
+    <div class="nav-admin-meta">
+      <div class="nav-admin-top-line">
+        <h5 class="nav-admin-title">Tableau de bord</h5>
+        <span class="nav-admin-sep">|</span>
+        <span class="nav-admin-connected">Connecté : <strong><?= htmlspecialchars($connectedLabel, ENT_QUOTES, 'UTF-8') ?></strong></span>
+      </div>
+      <span class="nav-admin-datetime" id="offersDateLine">Mardi 1 décembre | 09:53:48</span>
+    </div>
+  </div>
+
   <div class="d-flex">
     <!-- Sidebar -->
     <div class="sidebar text-white p-3">
       <div class="d-flex align-items-center gap-2 mb-4 px-2">
-        <img src="vache.png" alt="LaVache" class="logo-admin">
-        <span class="fs-5 fw-bold">LaVache Admin</span>
+        <span class="fs-5 fw-bold">Admin</span>
       </div>
       <nav class="nav flex-column">
         <a class="nav-link active" href="admin.php"><i class="bi bi-speedometer2 me-2"></i> Tableau de bord</a>
@@ -628,21 +584,9 @@ $dernieresOffres = $stmt->fetchAll();
       <!-- Toolbar placée en haut et figée au scroll -->
       <div class="offers-sticky-bar">
         <div class="offers-bar-left">
-          <img src="vache.png" alt="LaVache" class="offers-bar-logo">
-          <div class="offers-bar-text">
-            <div class="offers-bar-top-line">
-              <h5 class="offers-bar-title">Tableau de bord</h5>
-              <span class="offers-bar-sep">|</span>
-              <span class="offers-bar-connected">Connecté : <strong><?= htmlspecialchars($connectedLabel, ENT_QUOTES, 'UTF-8') ?></strong></span>
-            </div>
-            <span class="offers-bar-datetime" id="offersDateLine">Samedi 28 novembre | 22:58:58</span>
-          </div>
-
-          <span class="offers-bar-divider" aria-hidden="true"></span>
-
           <a href="admin_commissions.php" class="offers-bar-commissions" title="Ouvrir le suivi des commissions">
             <span class="commissions-title">Commissions partenaires</span>
-            <span class="commissions-subtitle">Suivi par chambre vendue via LaVache</span>
+            <span class="commissions-subtitle">Suivi par chambre vendue</span>
           </a>
         </div>
 
@@ -729,6 +673,7 @@ $dernieresOffres = $stmt->fetchAll();
             $adr   = trim($offre['adresse'] ?? '');
             $exp   = trim((string) ($offre['expire_le'] ?? 'Minuit'));
             $stat  = trim((string) ($offre['statut'] ?? ''));
+            $logo  = trim((string) ($offre['logo'] ?? ''));
 
             $locLine = trim($adr . ($ville !== '' ? ', ' . $ville : '') . ($cp !== '' ? ' ' . $cp : ''));
             $subLine = $locLine !== '' ? ($locLine . ' • Exp. ' . $exp) : ('Expire : ' . $exp);
@@ -736,7 +681,9 @@ $dernieresOffres = $stmt->fetchAll();
           ?>
           <article class="dash-row" data-search="<?= htmlspecialchars($searchBlob, ENT_QUOTES, 'UTF-8') ?>">
             <div class="col-left">
-              <img class="logo" src="<?= htmlspecialchars($offre['logo'] ?? 'vache.png', ENT_QUOTES, 'UTF-8') ?>" alt="">
+              <?php if ($logo !== ''): ?>
+                <img class="logo" src="<?= htmlspecialchars($logo, ENT_QUOTES, 'UTF-8') ?>" alt="">
+              <?php endif; ?>
               <div class="hotel-info">
                 <div class="hotel-line-1">
                   <span class="hotel"><?= htmlspecialchars($nom, ENT_QUOTES, 'UTF-8') ?></span>
@@ -756,15 +703,6 @@ $dernieresOffres = $stmt->fetchAll();
             <div class="col-mid">
               <div class="type"><?= htmlspecialchars($type, ENT_QUOTES, 'UTF-8') ?></div>
               <div class="price"><?= $prix ?> €</div>
-            </div>
-
-            <div class="actions">
-              <a href="admin-publier-offre.php?offre_id=<?= $oid ?>" class="act act-eye" title="Voir / Modifier">
-                <i class="bi bi-eye"></i>
-              </a>
-              <button type="button" class="act act-del" title="Supprimer">
-                <i class="bi bi-trash"></i>
-              </button>
             </div>
           </article>
         <?php endforeach; ?>
