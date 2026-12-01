@@ -5,10 +5,10 @@
 // =============================================
 
 // Paramètres de connexion
-$host     = 'localhost';
-$dbname   = 'Lavache';
-$username = 'root';        // Change si besoin
-$password = '';            // Mets ton mot de passe MySQL s'il y en a un
+$host     = 'lavachpsergelv60.mysql.db';
+$dbname   = 'sergelv60';
+$username = 'sergelv60'; // Change si besoin
+$password = 'lavache-serGe6';            // Mets ton mot de passe MySQL s'il y en a un
 
 try {
     // Création de la connexion PDO
