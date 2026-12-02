@@ -774,11 +774,26 @@ $dernieresOffres = $stmt->fetchAll();
 
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
   <script>
-    function syncNavHeight() {
+   function syncNavHeight() {
       const nav = document.querySelector('.navbar');
       if (!nav) return;
       document.documentElement.style.setProperty('--nav-height', nav.offsetHeight + 'px');
     }
+
+    function injectNavbarSubtitle() {
+      const brand = document.querySelector('.navbar .navbar-brand');
+      if (!brand || brand.querySelector('.nav-brand-tagline')) return;
+
+      const tagline = document.createElement('span');
+      tagline.className = 'nav-brand-tagline ms-2 fw-normal text-muted';
+      tagline.style.fontSize = '0.85rem';
+      tagline.textContent = "Today's Hotels & Rooms";
+      brand.appendChild(tagline);
+    }
+
+    injectNavbarSubtitle();
+    syncNavHeight();
+    window.addEventListener('resize', syncNavHeight);
     syncNavHeight();
     window.addEventListener('resize', syncNavHeight);
 
