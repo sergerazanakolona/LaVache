@@ -29,7 +29,7 @@ $adminView = $isAdmin;
 if ($adminView) {
     $mesHotels = $pdo->query("SELECT id, nom FROM hotels ORDER BY nom ASC")->fetchAll();
     $sql = "
-        SELECT c.*, o.type_chambre, o.prix, h.nom AS hotel_nom
+        SELECT c.*, o.type_chambre, o.prix, h.nom AS hotel_nom, h.*
         FROM clics_reservation c
         JOIN offres o ON c.offre_id = o.id
         JOIN hotels h ON c.hotel_id = h.id
@@ -47,7 +47,7 @@ if ($adminView) {
     } else {
         $placeholders = implode(',', array_fill(0, count($hotel_ids), '?'));
         $sql = "
-            SELECT c.*, o.type_chambre, o.prix, h.nom AS hotel_nom
+            SELECT c.*, o.type_chambre, o.prix, h.nom AS hotel_nom, h.*
             FROM clics_reservation c
             JOIN offres o ON c.offre_id = o.id
             JOIN hotels h ON c.hotel_id = h.id
@@ -61,127 +61,6 @@ if ($adminView) {
 }
 
 $nbClics = count($clics);
-
-/**
-- Découpe la date en deux lignes : [date, heure]
- */
-function splitResaDate(?string $rawDate): array
-{
-    if (!$rawDate) {
-        return ['--/--/----', '--:--'];
-    }
-    $ts = strtotime($rawDate);
-    if (!$ts) {
-        $safe = htmlspecialchars($rawDate, ENT_QUOTES, 'UTF-8');
-        return [$safe, ''];
-    }
-    return [date('d/m/Y', $ts), date('H:i', $ts)];
-}
-
-/**
-- Formate un nom d'hôtel en Title Case français :
-- première lettre de chaque mot en majuscule, sauf articles/prépositions courants
-- (de, du, des, la, le, les, l', d', au, aux, en, et, sur) en minuscules.
- */
-function formatFrenchHotelName(?string $rawName): string
-{
-    $name = trim((string) $rawName);
-    if ($name === '') {
-        return '';
-    }
-
-    $lower = function_exists('mb_strtolower') ? mb_strtolower($name, 'UTF-8') : strtolower($name);
-    $minorWords = ['de', 'du', 'des', 'la', 'le', 'les', 'au', 'aux', 'en', 'et', 'sur', 'a', 'à'];
-
-    $lower = preg_replace_callback(
-        "/\b([ld])['’]([^\s]+)/iu",
-        static function (array $m): string {
-            $prefix = (function_exists('mb_strtolower') ? mb_strtolower($m[1], 'UTF-8') : strtolower($m[1])) . "'";
-            $rest   = function_exists('mb_strtolower') ? mb_strtolower($m[2], 'UTF-8') : strtolower($m[2]);
-            return $prefix . $rest;
-        },
-        $lower
-    );
-
-    $parts = preg_split('/(\s+|-)/u', $lower, -1, PREG_SPLIT_DELIM_CAPTURE);
-    $isFirstWord = true;
-
-    foreach ($parts as $idx => $token) {
-        if ($token === '' || preg_match('/^(\s+|-)$/u', $token)) {
-            continue;
-        }
-
-        if (preg_match("/^([ld])['’](.+)$/iu", $token, $elision)) {
-            $prefix = (function_exists('mb_strtolower') ? mb_strtolower($elision[1], 'UTF-8') : strtolower($elision[1])) . "'";
-            $rest   = $elision[2];
-            $parts[$idx] = $prefix . ($isFirstWord ? mbUcfirst($rest) : mbLower($rest));
-            $isFirstWord = false;
-            continue;
-        }
-
-        $tokenLower = mbLower($token);
-        if (!$isFirstWord && in_array($tokenLower, $minorWords, true)) {
-            $parts[$idx] = $tokenLower;
-        } else {
-            $parts[$idx] = mbUcfirst($tokenLower);
-        }
-        $isFirstWord = false;
-    }
-
-    return implode('', $parts);
-}
-
-/**
-- Découpe le nom d'hôtel en 2 lignes maximum de 21 caractères chacune,
-- sans couper les mots et en supprimant l'excédent si le nom est trop long.
- */
-function splitHotelNameTwoLines(string $formattedName, int $maxPerLine = 21): array
-{
-    $clean = preg_replace('/\s+/u', ' ', trim($formattedName));
-    if ($clean === '') {
-        return ['', ''];
-    }
-
-    $words = explode(' ', $clean);
-    $line1 = '';
-    $line2 = '';
-    $currentLine = 1;
-
-    foreach ($words as $word) {
-        $wordLen = mbLen($word);
-
-        if ($currentLine === 1) {
-            if ($line1 === '') {
-                if ($wordLen <= $maxPerLine) {
-                    $line1 = $word;
-                } else {
-                    break;
-                }
-            } else {
-                $candidate = $line1 . ' ' . $word;
-                if (mbLen($candidate) <= $maxPerLine) {
-                    $line1 = $candidate;
-                } else {
-                    $currentLine = 2;
-                    if ($wordLen <= $maxPerLine) {
-                        $line2 = $word;
-                    } else {
-                        break;
-                    }
-                }
-            }
-        } else {
-            $candidate = ($line2 === '') ? $word : ($line2 . ' ' . $word);
-            if (mbLen($candidate) <= $maxPerLine) {
-                $line2 = $candidate;
-            } else {
-                break;
-            }
-        }
-    }
-
-    return [$line1, $line2];
-}
 
 function mbLen(string $str): int
 {
@@ -204,9 +83,116 @@ function mbUcfirst(string $str): string
     return ucfirst($str);
 }
 
-/**
-- Supprime le mot "chambre" (insensible à la casse) pour ne garder que le type d'offre.
- */
+function formatFrenchHotelName(?string $rawName): string
+{
+    $name = trim((string) $rawName);
+    if ($name === '') {
+        return '';
+    }
+
+    $lower = mbLower($name);
+    $minorWords = ['de', 'du', 'des', 'la', 'le', 'les', 'au', 'aux', 'en', 'et', 'sur', 'a', 'à'];
+
+    $lower = preg_replace_callback(
+        "/\b([ld])['’]([^\s]+)/iu",
+        static function (array $m): string {
+            $prefix = mbLower($m[1]) . "'";
+            $rest   = mbLower($m[2]);
+            return $prefix . $rest;
+        },
+        $lower
+    );
+
+    $parts = preg_split('/(\s+|-)/u', $lower, -1, PREG_SPLIT_DELIM_CAPTURE);
+    $isFirstWord = true;
+
+    foreach ($parts as $idx => $token) {
+        if ($token === '' || preg_match('/^(\s+|-)$/u', $token)) {
+            continue;
+        }
+
+        if (preg_match("/^([ld])['’](.+)$/iu", $token, $elision)) {
+            $prefix = mbLower($elision[1]) . "'";
+            $rest   = $elision[2];
+            $parts[$idx] = $prefix . ($isFirstWord ? mbUcfirst($rest) : mbLower($rest));
+            $isFirstWord = false;
+            continue;
+        }
+
+        $tokenLower = mbLower($token);
+        if (!$isFirstWord && in_array($tokenLower, $minorWords, true)) {
+            $parts[$idx] = $tokenLower;
+        } else {
+            $parts[$idx] = mbUcfirst($tokenLower);
+        }
+        $isFirstWord = false;
+    }
+
+    return implode('', $parts);
+}
+
+function formatHotelStars(array $row): string
+{
+    foreach (['etoiles', 'stars', 'nb_etoiles', 'categorie', 'classification', 'hotel_etoiles'] as $key) {
+        if (!isset($row[$key]) || $row[$key] === '') {
+            continue;
+        }
+        if (preg_match('/[1-5]/', (string) $row[$key], $m)) {
+            $count = (int) $m[0];
+            return str_repeat('★', max(1, min(5, $count)));
+        }
+    }
+    return '';
+}
+
+function formatHotelFullAddressSmall(array $row): string
+{
+    $street = '';
+    foreach (['adresse_complete', 'adresse', 'address', 'rue', 'hotel_adresse'] as $key) {
+        if (!empty($row[$key]) && is_string($row[$key])) {
+            $val = preg_replace('/\s+/u', ' ', trim($row[$key]));
+            if ($val !== '') {
+                $street = $val;
+                break;
+            }
+        }
+    }
+
+    $cp = '';
+    foreach (['code_postal', 'cp', 'postal_code', 'zip'] as $key) {
+        if (!empty($row[$key]) && (is_string($row[$key]) || is_numeric($row[$key]))) {
+            $val = preg_replace('/\s+/u', ' ', trim((string) $row[$key]));
+            if ($val !== '') {
+                $cp = $val;
+                break;
+            }
+        }
+    }
+
+    $city = '';
+    foreach (['ville', 'city', 'commune', 'localite'] as $key) {
+        if (!empty($row[$key]) && is_string($row[$key])) {
+            $val = preg_replace('/\s+/u', ' ', trim($row[$key]));
+            if ($val !== '') {
+                $city = $val;
+                break;
+            }
+        }
+    }
+
+    $parts = [];
+    if ($street !== '') {
+        $parts[] = $street;
+    }
+    $cpCity = trim($cp . ' ' . $city);
+    if ($cpCity !== '' && ($street === '' || mb_stripos($street, $cpCity) === false)) {
+        $parts[] = $cpCity;
+    }
+
+    $full = preg_replace('/\s+/u', ' ', trim(implode(', ', $parts)));
+    return $full !== '' ? mbLower($full) : '';
+}
+
 function formatOffreType(?string $rawOffre): string
 {
     $offre = trim((string) $rawOffre);
@@ -219,9 +205,6 @@ function formatOffreType(?string $rawOffre): string
     return $cleaned !== '' ? mbUcfirst(mbLower($cleaned)) : '';
 }
 
-/**
-- Formate le prix avec € collé sans espace : ex. 180€
- */
 function formatCompactPrice($rawPrice): string
 {
     $num = (float) ($rawPrice ?? 0);
@@ -229,6 +212,22 @@ function formatCompactPrice($rawPrice): string
         ? number_format($num, 0, '', '')
         : rtrim(rtrim(number_format($num, 2, ',', ''), '0'), ',');
     return $formatted . '€';
+}
+
+function renderStatutBadge(string $label, string $colorClass): string
+{
+    $words = preg_split('/\s+/u', trim($label)) ?: [];
+    $safeClass = htmlspecialchars($colorClass, ENT_QUOTES, 'UTF-8');
+
+    $linesHtml = '';
+    foreach ($words as $word) {
+        if ($word === '') {
+            continue;
+        }
+        $linesHtml .= '<span class="badge-statut-line">' . htmlspecialchars($word, ENT_QUOTES, 'UTF-8') . '</span>';
+    }
+
+    return '<span class="badge ' . $safeClass . ' badge-statut-auto">' . $linesHtml . '</span>';
 }
 ?>
 <!DOCTYPE html>
@@ -242,70 +241,90 @@ function formatCompactPrice($rawPrice): string
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
   <style>
     :root {
-      --row-max: 1140px;
-      --nav-height: 44px;
+      --row-max: 760px;
+      --nav-height: 66px;
     }
     body {
-      background-color: #e9ecef;
+      background: #e9ecef;
       min-height: 100vh;
       min-height: 100dvh;
       padding-bottom: calc(1rem + env(safe-area-inset-bottom));
       font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      margin: 0;
     }
-    .navbar {
-      padding-top: max(0.35rem, env(safe-area-inset-top));
-      z-index: 1030;
-    }
-    /* Masquer uniquement le bouton sandwich de nav.php */
-    .navbar .navbar-toggler {
+
+    /* Masquer toute navbar externe éventuelle au profit de la navbar lavache.php */
+    body > nav.navbar:not(.lavache-navbar) {
       display: none !important;
     }
 
-    .resa-list {
-      max-width: var(--row-max);
-      margin: 0 auto;
+    .navbar.lavache-navbar {
+      min-height: 66px;
+      padding: max(0.55rem, env(safe-area-inset-top)) 1rem 0.55rem 1rem;
+      background-color: #ffffff;
+      border-bottom: 2px solid #cbd5e1;
+      box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
+      z-index: 1030;
     }
 
-    /* Toolbar harmonisée avec utilisateur.php */
-    .toolbar {
-      position: sticky;
-      top: var(--nav-height);
-      z-index: 1020;
+    .lavache-navbar .container-fluid {
+      position: relative;
       display: flex;
       flex-wrap: nowrap;
       align-items: center;
       justify-content: space-between;
-      gap: 0.5rem 0.65rem;
-      margin-bottom: 1rem;
-      padding: 0.7rem 0.8rem;
-      background: #e8f1ff;
-      border-radius: 1rem;
-      border: 1px solid #c5d9f7;
-      box-shadow: 0 4px 14px rgba(0,0,0,0.08);
-    }
-    .toolbar-left {
-      display: flex;
-      align-items: center;
       gap: 0.65rem;
       min-width: 0;
     }
-    .toolbar-logo {
-      width: 48px;
-      height: 48px;
+
+    .lavache-navbar .navbar-brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.65rem;
+      margin: 0;
+      padding: 0;
+      font-size: 1.38rem;
+      font-weight: 400;
+      color: #111827;
+      letter-spacing: -0.01em;
+      text-decoration: none;
+      flex-shrink: 0;
+      position: relative;
+      z-index: 15;
+    }
+
+    .lavache-navbar .navbar-brand:hover {
+      color: #0d6efd;
+    }
+
+    .lavache-navbar .navbar-brand img {
+      width: 44px;
+      height: 44px;
       object-fit: contain;
       border-radius: 0.65rem;
-      background: #fff;
-      border: 1px solid #dee2e6;
-      padding: 4px;
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      padding: 3px;
       flex-shrink: 0;
     }
-    .toolbar-title {
-      font-size: 1.05rem;
+
+    .nav-live-info {
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: flex-start;
       line-height: 1.2;
+      padding-left: 0.8rem;
+      border-left: 1px solid #e5e7eb;
+      margin-right: auto;
       min-width: 0;
+      position: relative;
+      z-index: 1;
     }
-    .toolbar-title-sub {
-      font-weight: 700;
+
+    .nav-live-sub {
+      font-size: 1.04rem;
+      font-weight: 400;
       color: #dc3545;
       font-variant: small-caps;
       letter-spacing: 0.03em;
@@ -313,77 +332,119 @@ function formatCompactPrice($rawPrice): string
       overflow: hidden;
       text-overflow: ellipsis;
     }
-    .toolbar-title span {
-      display: block;
-      margin-top: 0.2rem;
-      font-size: 0.78rem;
-      font-weight: 500;
-      color: #6c757d;
+
+    .nav-live-date {
+      font-size: 0.85rem;
+      font-weight: 400;
+      color: #6b7280;
       font-variant-numeric: tabular-nums;
+      margin-top: 0.12rem;
       white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
-    .toolbar-right {
+
+    .lavache-nav-right {
       display: inline-flex;
+      flex-wrap: nowrap;
       align-items: center;
       gap: 0.4rem;
       flex-shrink: 0;
+      z-index: 10;
     }
+
+    /* Champ de recherche intégré dans le navbar */
     .case-search {
       display: inline-flex;
+      flex-wrap: nowrap;
       align-items: center;
-      gap: 0.4rem;
-      min-height: 42px;
-      padding: 0.3rem 0.45rem;
-      border-radius: 0.6rem;
+      gap: 0.3rem;
+      min-height: 34px;
+      padding: 0.15rem 0.35rem;
+      border-radius: 0.55rem;
       border: 1px solid #dee2e6;
-      background: #fff;
+      background: #f8fafc;
       flex-shrink: 0;
+      position: relative;
+      z-index: 10;
+      transition: width 0.25s ease, box-shadow 0.25s ease, background-color 0.25s ease;
     }
+
+    /* Après 2s : chevauche partiellement ce qui dépasse à gauche sans couvrir le logo */
+    .case-search.is-partial-overlay {
+      position: absolute;
+      top: 50%;
+      right: 54px;
+      transform: translateY(-50%);
+      width: 205px;
+      max-width: calc(100% - 114px);
+      background: rgba(255, 255, 255, 0.96);
+      border-color: #cbd5e1;
+      box-shadow: -4px 2px 12px rgba(15, 23, 42, 0.08);
+      z-index: 12;
+    }
+
     .search-loupe {
       color: #6c757d;
-      font-size: 1.05rem;
+      font-size: 0.88rem;
+      line-height: 1;
+      flex-shrink: 0;
     }
+
     .filter-search {
       border: 1px solid #dee2e6;
-      border-radius: 0.45rem;
-      background: #f8f9fa;
-      font-size: 0.85rem;
-      min-height: 34px;
-      padding: 0 0.65rem;
-      width: 180px;
-      max-width: 48vw;
+      border-radius: 0.4rem;
+      background: #ffffff;
+      font-size: 0.8rem;
+      min-height: 26px;
+      padding: 0 0.45rem;
+      width: 150px;
+      min-width: 0;
+      flex: 1 1 auto;
     }
+
+    .case-search.is-partial-overlay .filter-search {
+      width: 100%;
+    }
+
     .filter-search:focus {
       outline: none;
       border-color: #0d6efd;
-      background: #fff;
     }
+
     .search-play {
-      width: 34px;
-      height: 34px;
+      width: 26px;
+      height: 26px;
       border: none;
-      border-radius: 0.45rem;
+      border-radius: 0.4rem;
       background: #198754;
-      color: #fff;
+      color: #ffffff;
       display: inline-flex;
       align-items: center;
       justify-content: center;
       cursor: pointer;
-      font-size: 1.05rem;
+      font-size: 0.85rem;
+      flex-shrink: 0;
     }
 
-    /* Bouton sandwich et menu flottant transparent avec fin contour */
+    .search-play:hover {
+      background: #157347;
+    }
+
+    /* Bouton sandwich et menu flottant */
     .toolbar-menu-wrap {
       position: relative;
       flex-shrink: 0;
+      z-index: 25;
     }
+
     .toolbar-toggler {
       width: 34px;
       height: 34px;
       padding: 0;
-      border: 1px solid transparent;
+      border: 1px solid #e2e8f0;
       border-radius: 0.65rem;
-      background: rgba(255, 255, 255, 0.75);
+      background: #f8fafc;
       color: #2c2c2c;
       display: inline-flex;
       align-items: center;
@@ -393,41 +454,41 @@ function formatCompactPrice($rawPrice): string
       cursor: pointer;
       flex-shrink: 0;
     }
+
     .toolbar-toggler:hover,
     .toolbar-toggler:focus,
     .toolbar-toggler[aria-expanded="true"] {
-      background: #fff;
-      color: #111;
-      border-color: #c5d9f7;
+      background: #eff6ff;
+      color: #1d4ed8;
+      border-color: #bfdbfe;
     }
+
     .toolbar-menu-panel {
       display: none;
       position: absolute;
       top: calc(100% + 0.35rem);
       right: 0;
       width: max-content;
-      min-width: 135px;
-      max-width: 220px;
-      background: rgba(255, 255, 255, 0.82);
+      min-width: 145px;
+      max-width: 230px;
+      background: rgba(255, 255, 255, 0.94);
       backdrop-filter: blur(6px);
       -webkit-backdrop-filter: blur(6px);
       color: #2c2c2c;
-      border: 1px solid rgba(44, 44, 44, 0.22);
+      border: 1px solid rgba(44, 44, 44, 0.2);
       border-radius: 0.75rem;
-      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.08);
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.1);
       padding: 0.3rem 0.25rem;
       z-index: 1040;
       font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-      font-variant: normal;
-      font-variant-caps: normal;
-      text-transform: none;
-      letter-spacing: normal;
     }
+
     .toolbar-menu-panel.is-open {
       display: flex;
       flex-direction: column;
       align-items: flex-start;
     }
+
     .toolbar-menu-item,
     .toolbar-menu-link {
       width: 100%;
@@ -438,62 +499,62 @@ function formatCompactPrice($rawPrice): string
       display: inline-flex;
       align-items: center;
       justify-content: space-between;
-      padding: 0.32rem 0.55rem;
+      padding: 0.34rem 0.55rem;
       font-size: 0.88rem;
-      font-weight: 500;
+      font-weight: 400;
       line-height: 1.25;
       text-align: left;
       cursor: pointer;
       white-space: nowrap;
-      font-family: inherit;
-      font-variant: normal;
-      text-transform: none;
-      letter-spacing: normal;
     }
+
     .toolbar-menu-item:hover,
     .toolbar-menu-item:focus,
     .toolbar-menu-link:hover,
     .toolbar-menu-link:focus {
-      background: rgba(255, 255, 255, 0.65);
+      background: #eff6ff;
       border-radius: 0.5rem;
-      color: #111;
+      color: #111827;
     }
+
     .toolbar-submenu {
       display: none;
       width: 100%;
       padding: 0.1rem 0 0.2rem 0.55rem;
     }
+
     .toolbar-submenu.is-open {
       display: flex;
       flex-direction: column;
       align-items: flex-start;
     }
+
     .toolbar-submenu-link {
       display: inline-flex;
       align-items: center;
       padding: 0.26rem 0.45rem;
-      color: #3a3a3a;
+      color: #374151;
       text-decoration: none;
       font-size: 0.83rem;
       font-weight: 400;
       line-height: 1.2;
       white-space: nowrap;
-      font-variant: normal;
-      text-transform: none;
-      letter-spacing: normal;
     }
+
     .toolbar-submenu-link:hover,
     .toolbar-submenu-link:focus {
-      background: rgba(255, 255, 255, 0.65);
+      background: #eff6ff;
       border-radius: 0.4rem;
-      color: #111;
+      color: #111827;
     }
+
     .toolbar-menu-divider {
       width: 100%;
       height: 1px;
       background: rgba(44, 44, 44, 0.14);
       margin: 0.2rem 0;
     }
+
     .toolbar-menu-account {
       display: flex;
       align-items: center;
@@ -504,169 +565,287 @@ function formatCompactPrice($rawPrice): string
       white-space: nowrap;
     }
 
-    .resa-row.is-hidden {
+    .wrap {
+      max-width: var(--row-max);
+      margin: 0 auto;
+      padding: 0.65rem 0.85rem 0.85rem;
+    }
+
+    /* Carte réservation compacte (style .dash-row) */
+    .dash-row {
+      display: grid;
+      grid-template-columns: minmax(0, 1fr) auto auto auto;
+      align-items: center;
+      gap: 0.45rem 0.55rem;
+      background: #fff;
+      border-radius: 0.85rem;
+      padding: 0.5rem 0.7rem;
+      margin-bottom: 0.55rem;
+      min-height: 64px;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.05);
+      border: 1px solid rgba(0,0,0,0.05);
+    }
+    .dash-row.is-hidden {
       display: none !important;
     }
 
-    .resa-table {
+    /* Encadré publicitaire */
+    .ad-row {
+      background: #fff;
+      border-radius: 1rem;
+      padding: 0.65rem;
+      margin-bottom: 0.65rem;
+      box-shadow: 0 2px 12px rgba(0,0,0,0.05);
+      border: 1px dashed #0d6efd;
+      text-align: center;
+    }
+    .ad-container {
+      position: relative;
       width: 100%;
-      border-collapse: collapse;
-      background: #ffffff;
+      border-radius: 0.75rem;
+      overflow: hidden;
+      background: #f8f9fa;
     }
-
-    .resa-table th,
-    .resa-table td {
-      padding: 0.32rem 0.5rem;
-      border-bottom: 1px solid #e9ecef;
-      vertical-align: middle;
-    }
-
-    .resa-table th {
-      font-size: 0.78rem;
-      font-weight: 700;
-      color: #212529;
-      background-color: #f1f3f5;
-      white-space: nowrap;
-    }
-
-    /* 1. Date : petite police sur 2 lignes */
-    .col-date {
-      font-size: 0.7rem;
-      line-height: 1.15;
-      color: #6c757d;
-      white-space: nowrap;
-      width: 92px;
-    }
-
-    /* 2. Hôtel : Title Case français sur 2 lignes max (21 caractères max/ligne, mots entiers) */
-    .col-hotel {
-      font-size: 0.85rem;
-      font-weight: 500;
-      line-height: 1.18;
-      color: #212529;
-      white-space: nowrap;
-    }
-
-    .hotel-line {
+    .ad-image {
+      width: 100%;
+      height: auto;
+      max-height: 180px;
+      object-fit: cover;
       display: block;
-      white-space: nowrap;
+      border-radius: 0.65rem;
+    }
+    .ad-badge {
+      position: absolute;
+      top: 6px;
+      right: 6px;
+      background: rgba(0, 0, 0, 0.65);
+      color: #fff;
+      font-size: 0.65rem;
+      padding: 2px 6px;
+      border-radius: 4px;
+      text-transform: uppercase;
+      letter-spacing: 0.5px;
     }
 
-    /* 3. Offre : sans le mot "chambre", largeur maîtrisée */
-    .col-offre {
-      font-size: 0.84rem;
-      color: #212529;
-      max-width: 115px;
-      width: 115px;
+    /* Colonne Hôtel élargie + étoiles + adresse complète en petites lettres */
+    .col-left {
+      display: flex;
+      align-items: center;
+      min-width: 0;
+    }
+    .hotel-info {
+      min-width: 0;
+      line-height: 1.24;
+      width: 100%;
+    }
+    .hotel-line-1 {
+      display: flex;
+      align-items: center;
+      gap: 0.35rem;
+      min-width: 0;
+    }
+    .hotel {
+      font-size: 0.94rem;
+      font-weight: 500;
+      color: #000;
+      text-transform: lowercase;
+      font-variant: small-caps;
+      letter-spacing: 0.03em;
+      white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
+    }
+    .stars {
+      font-size: 0.72rem;
+      color: #ffc107;
+      flex-shrink: 0;
       white-space: nowrap;
     }
-
-    /* 4. Prix : € collé sans espace (ex. 180€), largeur maîtrisée */
-    .col-prix {
-      font-size: 0.86rem;
-      font-weight: 600;
-      color: #212529;
+    .addr {
+      font-size: 0.66rem;
+      color: #6c757d;
+      line-height: 1.18;
+      margin-top: 0.1rem;
       white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* Colonne Offre & Prix compacte */
+    .col-mid {
       text-align: right;
-      width: 68px;
-      min-width: 68px;
-      max-width: 68px;
+      line-height: 1.18;
+      white-space: nowrap;
+      width: 74px;
+    }
+    .type {
+      font-size: 0.74rem;
+      color: #dc3545;
+      max-width: 74px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .price {
+      font-size: 0.92rem;
+      font-weight: 600;
+      color: #dc3545;
     }
 
-    /* 5. Statut : "En attente" sur 2 lignes, police normale sans gras */
+    /* Colonne Statut : 1 mot = 1 ligne, 2 mots = 2e mot à la ligne */
     .col-statut {
-      text-align: center;
-      width: 90px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      width: 64px;
+      flex-shrink: 0;
     }
-
-    .badge-attente-2l {
+    .badge-statut-auto {
       display: inline-flex;
       flex-direction: column;
       align-items: center;
       justify-content: center;
       font-weight: 400 !important;
-      font-size: 0.7rem;
-      line-height: 1.1;
-      padding: 0.18rem 0.45rem;
-      min-width: 72px;
-      border-radius: 0.3rem;
-    }
-
-    /* 6. Actions : boutons empilés verticalement ("Non vendue" sous "Vendue"), gabarit compact */
-    .col-actions {
+      font-size: 0.68rem;
+      line-height: 1.08;
+      padding: 0.18rem 0.35rem;
+      min-width: 58px;
+      border-radius: 0.35rem;
       white-space: nowrap;
-      width: 84px;
+    }
+    .badge-statut-line {
+      display: block;
+      white-space: nowrap;
     }
 
-    .actions-stack {
-      display: inline-flex;
+    /* Colonne Actions compacte */
+    .actions {
+      display: flex;
       flex-direction: column;
       align-items: stretch;
       gap: 0.18rem;
+      flex-shrink: 0;
+      width: 68px;
     }
-
     .btn-action-compact {
       display: inline-flex;
       align-items: center;
       justify-content: center;
       font-weight: 400;
-      font-size: 0.7rem;
+      font-size: 0.68rem;
       line-height: 1.05;
-      padding: 0.14rem 0.45rem;
-      min-width: 72px;
-      border-radius: 0.3rem;
+      padding: 0.16rem 0.32rem;
+      border-radius: 0.35rem;
       white-space: nowrap;
+      text-decoration: none;
     }
-
     .non-vendue-ligne {
       display: inline-flex;
       align-items: center;
-      gap: 0.22rem;
+      gap: 0.2rem;
       white-space: nowrap;
     }
 
-    @media (max-width: 600px) {
-      .toolbar-logo {
+    .empty {
+      background: #fff;
+      border-radius: 1rem;
+      padding: 2rem 1rem;
+      text-align: center;
+      color: #6c757d;
+    }
+
+    @media (max-width: 576px) {
+      .navbar.lavache-navbar {
+        min-height: 58px;
+        padding: 0.45rem 0.65rem;
+      }
+      .lavache-navbar .container-fluid {
+        gap: 0.4rem;
+      }
+      .lavache-navbar .navbar-brand img {
         width: 36px;
         height: 36px;
       }
-      .toolbar-title {
-        font-size: 0.88rem;
+      .nav-live-info {
+        padding-left: 0.45rem;
+      }
+      .nav-live-sub {
+        font-size: 0.86rem;
+      }
+      .nav-live-date {
+        font-size: 0.7rem;
       }
       .filter-search {
-        width: 112px;
-        font-size: 0.76rem;
-        padding: 0 0.4rem;
+        width: 82px;
+        font-size: 0.74rem;
       }
-      .toolbar-menu-item,
-      .toolbar-menu-link {
-        padding: 0.28rem 0.48rem;
-        font-size: 0.83rem;
+      .case-search.is-partial-overlay {
+        right: 44px;
+        width: 156px;
+        max-width: calc(100% - 94px);
+      }
+      .toolbar-toggler {
+        width: 30px;
+        height: 30px;
+      }
+      .wrap {
+        padding: 0.45rem 0.55rem 0.75rem;
+      }
+      .dash-row {
+        padding: 0.45rem 0.55rem;
+        gap: 0.35rem 0.4rem;
+      }
+      .hotel {
+        font-size: 0.86rem;
+      }
+      .addr {
+        font-size: 0.62rem;
+      }
+      .col-mid {
+        width: 58px;
+      }
+      .type {
+        font-size: 0.7rem;
+        max-width: 58px;
+      }
+      .price {
+        font-size: 0.84rem;
+      }
+      .col-statut {
+        width: 56px;
+      }
+      .badge-statut-auto {
+        min-width: 52px;
+        font-size: 0.64rem;
+        padding: 0.14rem 0.25rem;
+      }
+      .actions {
+        width: 60px;
+      }
+      .btn-action-compact {
+        font-size: 0.64rem;
+        padding: 0.14rem 0.25rem;
       }
     }
   </style>
 </head>
 <body>
 
-  <?php require_once __DIR__ . '/nav.php'; ?>
+  <nav class="navbar lavache-navbar sticky-top" id="lavacheMainNavbar">
+    <div class="container-fluid">
+      <a class="navbar-brand" href="index.php" title="Accueil">
+        <img src="vache.png" alt="LaVache">
+      </a>
 
-  <div class="container py-3 resa-list">
-    <div class="toolbar">
-      <div class="toolbar-left">
-        <img src="vache.png" alt="LaVache" class="toolbar-logo">
-        <div class="toolbar-title">
-          <div class="toolbar-title-sub">Clics &amp; réservations</div>
-          <span id="resaCountLine"><?= $nbClics ?> enregistrement(s)</span>
-        </div>
+      <div class="nav-live-info" id="navLiveInfo">
+        <span class="nav-live-sub">Clics &amp; Réservations</span>
+        <span class="nav-live-date" id="navDateLine">Jeudi 3 décembre | 01:53:00</span>
       </div>
 
-      <div class="toolbar-right">
-        <div class="case-search">
+      <div class="lavache-nav-right">
+        <div class="case-search" id="lavacheCaseSearch">
           <span class="search-loupe"><i class="bi bi-search"></i></span>
           <input type="search" id="searchInput" class="filter-search"
-                 placeholder="Hôtel, offre, statut…" autocomplete="off">
+                 placeholder="Hôtel, adresse, offre, statut…" autocomplete="off">
           <button type="button" class="search-play" id="searchPlay" title="Valider">
             <i class="bi bi-play-fill"></i>
           </button>
@@ -711,132 +890,144 @@ function formatCompactPrice($rawPrice): string
         </div>
       </div>
     </div>
+  </nav>
 
+  <div class="wrap">
     <?php if (isset($_GET['ok'])): ?>
       <div class="alert alert-success py-2">Mise à jour effectuée.</div>
     <?php endif; ?>
 
-    <?php if (empty($mesHotels)): ?>
-      <div class="alert alert-warning">Aucun hôtel rattaché à votre compte.</div>
-    <?php elseif (empty($clics)): ?>
-      <div class="alert alert-info">Aucun clic pour le moment.</div>
-    <?php else: ?>
+    <div id="offersList">
+      <?php if (empty($mesHotels)): ?>
+        <div class="empty">Aucun hôtel rattaché à votre compte.</div>
+      <?php elseif (empty($clics)): ?>
+        <div class="empty">Aucun clic pour le moment.</div>
+      <?php else: ?>
+        <?php foreach ($clics as $c): ?>
+          <?php
+            $statutRaw = strtolower(trim((string) ($c['statut'] ?? '')));
+            $isVendu   = in_array($statutRaw, ['vendue', 'vendu'], true);
+            $isAttente = in_array($statutRaw, ['clic', 'attente', 'en attente'], true);
 
-      <div class="card shadow-sm">
-        <div class="card-body p-0 table-responsive">
-          <table class="resa-table">
-            <thead>
-              <tr>
-                <th class="col-date">Date</th>
-                <th>Hôtel</th>
-                <th class="col-offre">Offre</th>
-                <th class="col-prix">Prix</th>
-                <th class="col-statut">Statut</th>
-                <th class="col-actions">Actions</th>
-              </tr>
-            </thead>
-            <tbody>
-              <?php foreach ($clics as $c): ?>
-                <?php
-                  $statutRaw = strtolower(trim((string) ($c['statut'] ?? '')));
-                  $isVendu   = in_array($statutRaw, ['vendue', 'vendu'], true);
-                  $isAttente = in_array($statutRaw, ['clic', 'attente', 'en attente'], true);
+            $hotelFormatted = formatFrenchHotelName($c['hotel_nom'] ?? '');
+            $hotelStars     = formatHotelStars($c);
+            $hotelAddress   = formatHotelFullAddressSmall($c);
+            $offreFormatted = formatOffreType($c['type_chambre'] ?? '');
+            $prixFormatted  = formatCompactPrice($c['prix'] ?? 0);
 
-                  [$dateJour, $dateHeure] = splitResaDate($c['created_at'] ?? null);
-                  $hotelFormatted = formatFrenchHotelName($c['hotel_nom'] ?? '');
-                  [$hotelLine1, $hotelLine2] = splitHotelNameTwoLines($hotelFormatted, 21);
-                  $offreFormatted = formatOffreType($c['type_chambre'] ?? '');
-                  $prixFormatted  = formatCompactPrice($c['prix'] ?? 0);
+            $statutLabel = $isVendu ? 'vendue' : ($isAttente ? 'en attente clic' : 'non vendue');
+            $searchBlob  = mb_strtolower(trim($hotelFormatted . ' ' . $hotelStars . ' ' . $hotelAddress . ' ' . $offreFormatted . ' ' . $prixFormatted . ' ' . $statutLabel), 'UTF-8');
+          ?>
+          <div class="dash-row" data-search="<?= htmlspecialchars($searchBlob, ENT_QUOTES, 'UTF-8') ?>">
+            <div class="col-left">
+              <div class="hotel-info">
+                <div class="hotel-line-1">
+                  <span class="hotel" title="<?= htmlspecialchars($hotelFormatted, ENT_QUOTES, 'UTF-8') ?>">
+                    <?= htmlspecialchars($hotelFormatted, ENT_QUOTES, 'UTF-8') ?>
+                  </span>
+                  <?php if ($hotelStars !== ''): ?>
+                    <span class="stars"><?= htmlspecialchars($hotelStars, ENT_QUOTES, 'UTF-8') ?></span>
+                  <?php endif; ?>
+                </div>
+                <?php if ($hotelAddress !== ''): ?>
+                  <div class="addr" title="<?= htmlspecialchars($hotelAddress, ENT_QUOTES, 'UTF-8') ?>">
+                    <?= htmlspecialchars($hotelAddress, ENT_QUOTES, 'UTF-8') ?>
+                  </div>
+                <?php endif; ?>
+              </div>
+            </div>
 
-                  $statutLabel = $isVendu ? 'vendue' : ($isAttente ? 'en attente clic' : 'non vendue');
-                  $searchBlob  = mb_strtolower(trim($dateJour . ' ' . $dateHeure . ' ' . $hotelFormatted . ' ' . $offreFormatted . ' ' . $prixFormatted . ' ' . $statutLabel), 'UTF-8');
-                ?>
-                <tr class="resa-row" data-search="<?= htmlspecialchars($searchBlob, ENT_QUOTES, 'UTF-8') ?>">
-                  <td class="col-date">
-                    <div><?= htmlspecialchars($dateJour, ENT_QUOTES, 'UTF-8') ?></div>
-                    <?php if ($dateHeure !== ''): ?>
-                      <div><?= htmlspecialchars($dateHeure, ENT_QUOTES, 'UTF-8') ?></div>
-                    <?php endif; ?>
-                  </td>
+            <div class="col-mid">
+              <div class="type" title="<?= htmlspecialchars($offreFormatted, ENT_QUOTES, 'UTF-8') ?>">
+                <?= htmlspecialchars($offreFormatted, ENT_QUOTES, 'UTF-8') ?>
+              </div>
+              <div class="price"><?= htmlspecialchars($prixFormatted, ENT_QUOTES, 'UTF-8') ?></div>
+            </div>
 
-                  <td class="col-hotel" title="<?= htmlspecialchars($hotelFormatted, ENT_QUOTES, 'UTF-8') ?>">
-                    <span class="hotel-line"><?= htmlspecialchars($hotelLine1, ENT_QUOTES, 'UTF-8') ?></span>
-                    <?php if ($hotelLine2 !== ''): ?>
-                      <span class="hotel-line"><?= htmlspecialchars($hotelLine2, ENT_QUOTES, 'UTF-8') ?></span>
-                    <?php endif; ?>
-                  </td>
+            <div class="col-statut">
+              <?php if ($isVendu): ?>
+                <?= renderStatutBadge('Vendue', 'bg-success') ?>
+              <?php elseif ($isAttente): ?>
+                <?= renderStatutBadge('En attente', 'bg-warning text-dark') ?>
+              <?php else: ?>
+                <?= renderStatutBadge('Non vendue', 'bg-secondary') ?>
+              <?php endif; ?>
+            </div>
 
-                  <td class="col-offre" title="<?= htmlspecialchars($offreFormatted, ENT_QUOTES, 'UTF-8') ?>">
-                    <?= htmlspecialchars($offreFormatted, ENT_QUOTES, 'UTF-8') ?>
-                  </td>
+            <div class="actions">
+              <?php if ($isAttente): ?>
+                <a href="confirmer-vente.php?clic_id=<?= (int) $c['id'] ?>&amp;action=vendue"
+                   class="btn btn-sm btn-success btn-action-compact"
+                   onclick="return confirm('Confirmer que cette chambre a été vendue via LaVache ?');">
+                  Vendue
+                </a>
+                <a href="confirmer-vente.php?clic_id=<?= (int) $c['id'] ?>&amp;action=non_vendue"
+                   class="btn btn-sm btn-outline-secondary btn-action-compact"
+                   onclick="return confirm('Marquer comme non vendue ?');">
+                  <span class="non-vendue-ligne">
+                    <span>Non</span>
+                    <span>vendue</span>
+                  </span>
+                </a>
+              <?php endif; ?>
+            </div>
+          </div>
+        <?php endforeach; ?>
+        <div id="noSearchResults" class="empty d-none">Aucun enregistrement ne correspond à votre recherche.</div>
+      <?php endif; ?>
+    </div>
 
-                  <td class="col-prix">
-                    <?= htmlspecialchars($prixFormatted, ENT_QUOTES, 'UTF-8') ?>
-                  </td>
-
-                  <td class="col-statut">
-                    <?php if ($isVendu): ?>
-                      <span class="badge bg-success badge-attente-2l">Vendue</span>
-                    <?php elseif ($isAttente): ?>
-                      <span class="badge bg-warning text-dark badge-attente-2l">
-                        <span>En</span>
-                        <span>attente</span>
-                      </span>
-                    <?php else: ?>
-                      <span class="badge bg-secondary badge-attente-2l">
-                        <span class="non-vendue-ligne">
-                          <span>Non</span>
-                          <span>vendue</span>
-                        </span>
-                      </span>
-                    <?php endif; ?>
-                  </td>
-
-                  <td class="col-actions">
-                    <?php if ($isAttente): ?>
-                      <div class="actions-stack">
-                        <a href="confirmer-vente.php?clic_id=<?= (int) $c['id'] ?>&amp;action=vendue"
-                           class="btn btn-sm btn-success btn-action-compact"
-                           onclick="return confirm('Confirmer que cette chambre a été vendue via LaVache ?');">
-                          Vendue
-                        </a>
-                        <a href="confirmer-vente.php?clic_id=<?= (int) $c['id'] ?>&amp;action=non_vendue"
-                           class="btn btn-sm btn-outline-secondary btn-action-compact"
-                           onclick="return confirm('Marquer comme non vendue ?');">
-                          <span class="non-vendue-ligne">
-                            <span>Non</span>
-                            <span>vendue</span>
-                          </span>
-                        </a>
-                      </div>
-                    <?php endif; ?>
-                  </td>
-                </tr>
-              <?php endforeach; ?>
-            </tbody>
-          </table>
-        </div>
-      </div>
-
+    <?php if (!empty($mesHotels) && !empty($clics)): ?>
       <p class="text-muted small mt-2 mb-0">
         <strong>Vendue</strong> = commission <strong>21€</strong> enregistrée ·
         <strong>En attente / Non vendue</strong> = pas de commission.
       </p>
-
     <?php endif; ?>
   </div>
 
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
   <script>
+    // Formatage de la date française : "Jeudi 3 décembre | 01:53:00"
+    function getFormattedFrenchDateTime() {
+      const now = new Date();
+      const dateStr = now.toLocaleDateString('fr-FR', {
+        weekday: 'long',
+        day: 'numeric',
+        month: 'long'
+      });
+      const timeStr = now.toLocaleTimeString('fr-FR', { hour12: false });
+      return dateStr.charAt(0).toUpperCase() + dateStr.slice(1) + ' | ' + timeStr;
+    }
+
     function syncNavHeight() {
-      const nav = document.querySelector('.navbar');
+      const nav = document.getElementById('lavacheMainNavbar');
       if (!nav) return;
       document.documentElement.style.setProperty('--nav-height', nav.offsetHeight + 'px');
     }
-    syncNavHeight();
-    window.addEventListener('resize', syncNavHeight);
 
-    // Menu sandwich flottant + sous-menu Admin
+    function updateClocks() {
+      const navDateEl = document.getElementById('navDateLine');
+      if (navDateEl) navDateEl.textContent = getFormattedFrenchDateTime();
+    }
+
+    // 2 secondes après l'ouverture : chevauchement partiel uniquement sur ce qui dépasse à gauche
+    function enablePartialSearchOverlay() {
+      const searchBox = document.getElementById('lavacheCaseSearch');
+      if (searchBox) {
+        searchBox.classList.add('is-partial-overlay');
+        syncNavHeight();
+      }
+    }
+
+    syncNavHeight();
+    updateClocks();
+    setInterval(updateClocks, 1000);
+    window.addEventListener('resize', syncNavHeight);
+    window.addEventListener('load', function () {
+      setTimeout(enablePartialSearchOverlay, 2000);
+    });
+
+    // Menu flottant + sous-menu Admin
     const menuToggle = document.getElementById('toolbarMenuToggle');
     const menuPanel = document.getElementById('toolbarMenuPanel');
     const adminToggle = document.getElementById('adminSubmenuToggle');
@@ -860,6 +1051,35 @@ function formatCompactPrice($rawPrice): string
         menuToggle?.setAttribute('aria-expanded', 'false');
       }
     });
+
+    // Injection dynamique des publicités : 5 lignes visibles -> 1 pub -> 5 lignes visibles -> 1 pub...
+    function refreshAdsLayout() {
+      const list = document.getElementById('offersList');
+      if (!list) return;
+
+      list.querySelectorAll('.ad-row').forEach(ad => ad.remove());
+
+      const visibleRows = Array.from(list.querySelectorAll('.dash-row:not(.is-hidden)'));
+      const emptyMsg = document.getElementById('noSearchResults');
+      if (emptyMsg) {
+        emptyMsg.classList.toggle('d-none', visibleRows.length > 0);
+      }
+
+      visibleRows.forEach((row, idx) => {
+        const position = idx + 1;
+        if (position % 5 === 0 && position < visibleRows.length) {
+          const adDiv = document.createElement('div');
+          adDiv.className = 'ad-row';
+          adDiv.innerHTML = `
+            <div class="ad-container">
+              <span class="ad-badge">Publicité</span>
+              <img src="pub.jpg" alt="Publicité" class="ad-image">
+            </div>
+          `;
+          row.insertAdjacentElement('afterend', adDiv);
+        }
+      });
+    }
 
     function normalize(str) {
       return (str || '')
@@ -887,45 +1107,56 @@ function formatCompactPrice($rawPrice): string
       for (let i = 1; i <= m; i++) {
         for (let j = 1; j <= n; j++) {
           const cost = a[i - 1] === b[j - 1] ? 0 : 1;
-          dp[i][j] = Math.min(dp[i - 1][j] + 1, dp[i][j - 1] + 1, dp[i - 1][j - 1] + cost);
+          dp[i][j] = Math.min(
+            dp[i - 1][j] + 1,
+            dp[i][j - 1] + 1,
+            dp[i - 1][j - 1] + cost
+          );
         }
       }
-      return dp[m][n] <= (a.length >= 6 ? 2 : 1);
+      const dist = dp[m][n];
+      const maxAllowed = (a.length >= 6 && b.length >= 6) ? 2 : 1;
+      return dist <= maxAllowed;
     }
 
-    function textMatch(hay, query) {
-      const h = normalize(hay);
-      const q = normalize(query);
-      if (!q) return true;
-      if (h.includes(q)) return true;
-      const words = h.split(' ').filter(Boolean);
-      const qParts = q.split(' ').filter(Boolean);
-      return qParts.every(part =>
-        words.some(w => closeEnough(w, part) || w.includes(part) || part.includes(w))
-      );
-    }
+    function applyFilter() {
+      const q = normalize(document.getElementById('searchInput')?.value || '');
+      const terms = q ? q.split(' ').filter(Boolean) : [];
+      const rows = document.querySelectorAll('.dash-row');
 
-    function applySearch() {
-      const q = (document.getElementById('searchInput')?.value || '').trim();
-      let visible = 0;
-      document.querySelectorAll('.resa-row').forEach(row => {
-        const ok = textMatch(row.dataset.search || '', q);
+      rows.forEach(row => {
+        if (terms.length === 0) {
+          row.classList.remove('is-hidden');
+          return;
+        }
+        const hay = normalize(row.dataset.search || '');
+        const words = hay.split(' ').filter(Boolean);
+        const ok = terms.every(term =>
+          hay.includes(term) || words.some(w => closeEnough(w, term))
+        );
         row.classList.toggle('is-hidden', !ok);
-        if (ok) visible++;
       });
-      const countLine = document.getElementById('resaCountLine');
-      if (countLine) {
-        countLine.textContent = visible + ' enregistrement(s)';
-      }
+
+      refreshAdsLayout();
     }
 
-    document.getElementById('searchPlay')?.addEventListener('click', applySearch);
-    document.getElementById('searchInput')?.addEventListener('input', applySearch);
-    document.getElementById('searchInput')?.addEventListener('keydown', function (e) {
+    refreshAdsLayout();
+
+    const searchInput = document.getElementById('searchInput');
+    const searchPlay = document.getElementById('searchPlay');
+
+    searchInput?.addEventListener('input', applyFilter);
+    searchInput?.addEventListener('search', applyFilter);
+    searchInput?.addEventListener('keydown', function (e) {
       if (e.key === 'Enter') {
         e.preventDefault();
-        applySearch();
+        applyFilter();
       }
+    });
+    searchPlay?.addEventListener('click', function (e) {
+      e.preventDefault();
+      applyFilter();
+      searchInput?.focus();
     });
   </script>
 </body>

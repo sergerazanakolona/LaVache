@@ -93,134 +93,210 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>LaVache - Préenregistrer un hôtel</title>
+  <title>Préenregistrer un Hôtel - LaVache</title>
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
   <style>
     :root {
-      --row-max: 900px;
-      --nav-height: 44px;
-    }
-    body { background-color: #f0f2f5; }
-    .navbar {
-      padding-top: max(0.35rem, env(safe-area-inset-top));
-      z-index: 1030;
-    }
-    /* Masquer uniquement le bouton sandwich de nav.php */
-    .navbar .navbar-toggler {
-      display: none !important;
-    }
-    .page-wrap {
-      max-width: var(--row-max);
-      margin: 1.25rem auto;
-      padding: 0 0.85rem 2.5rem;
+      --row-max: 760px;
+      --nav-height: 66px;
     }
 
-    .page-header-bar {
-      position: sticky;
-      top: var(--nav-height);
-      z-index: 1020;
+    body {
+      background-color: #f0f2f5;
+      color: #111827;
+      margin: 0;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    }
+
+    body > nav.navbar:not(.lavache-navbar) {
+      display: none !important;
+    }
+
+    .navbar.lavache-navbar {
+      min-height: 66px;
+      padding: max(0.55rem, env(safe-area-inset-top)) 1rem 0.55rem 1rem;
+      background-color: #ffffff;
+      border-bottom: 2px solid #cbd5e1;
+      box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
+      z-index: 1030;
+    }
+
+    .lavache-navbar .container-fluid {
+      position: relative;
       display: flex;
       flex-wrap: nowrap;
       align-items: center;
       justify-content: space-between;
-      gap: 0.5rem 0.65rem;
-      margin-bottom: 1rem;
-      padding: 0.55rem 0.7rem;
-      background: #e8f1ff;
-      border-radius: 0.85rem;
-      border: 1px solid #c5d9f7;
-      box-shadow: 0 3px 10px rgba(0, 0, 0, 0.06);
-    }
-    .page-brand {
-      display: inline-flex;
-      align-items: center;
-      gap: 0.55rem;
+      gap: 0.65rem;
       min-width: 0;
     }
-    .page-logo {
-      width: 38px;
-      height: 38px;
+
+    .lavache-navbar .navbar-brand {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.65rem;
+      margin: 0;
+      padding: 0;
+      font-size: 1.38rem;
+      font-weight: 400;
+      color: #111827;
+      letter-spacing: -0.01em;
+      text-decoration: none;
+      flex-shrink: 0;
+      position: relative;
+      z-index: 15;
+    }
+
+    .lavache-navbar .navbar-brand:hover {
+      color: #0d6efd;
+    }
+
+    .lavache-navbar .navbar-brand img {
+      width: 44px;
+      height: 44px;
       object-fit: contain;
-      border-radius: 0.6rem;
-      background: #ffffff;
-      border: 1px solid #dee2e6;
+      border-radius: 0.65rem;
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
       padding: 3px;
       flex-shrink: 0;
     }
-    .page-heading {
-      font-weight: 700;
-      font-size: 1.05rem;
+
+    .nav-live-info {
+      display: flex;
+      flex-direction: column;
+      justify-content: center;
+      align-items: flex-start;
+      line-height: 1.2;
+      padding-left: 0.8rem;
+      border-left: 1px solid #e5e7eb;
+      margin-right: auto;
+      min-width: 0;
+      position: relative;
+      z-index: 1;
+    }
+
+    .nav-live-sub {
+      font-size: 1.04rem;
+      font-weight: 400;
       color: #dc3545;
-      margin: 0;
+      font-variant: small-caps;
+      letter-spacing: 0.03em;
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
     }
-    .page-header-right {
+
+    .nav-live-date {
+      font-size: 0.85rem;
+      font-weight: 400;
+      color: #6b7280;
+      font-variant-numeric: tabular-nums;
+      margin-top: 0.12rem;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .lavache-nav-right {
       display: inline-flex;
+      flex-wrap: nowrap;
       align-items: center;
       gap: 0.4rem;
       flex-shrink: 0;
+      z-index: 10;
     }
 
     .case-search {
       display: inline-flex;
+      flex-wrap: nowrap;
       align-items: center;
-      gap: 0.35rem;
+      gap: 0.3rem;
       min-height: 34px;
-      padding: 0.18rem 0.38rem;
+      padding: 0.15rem 0.35rem;
       border-radius: 0.55rem;
       border: 1px solid #dee2e6;
-      background: #fff;
+      background: #f8fafc;
       flex-shrink: 0;
+      position: relative;
+      z-index: 10;
+      transition: width 0.25s ease, box-shadow 0.25s ease, background-color 0.25s ease;
     }
+
+    .case-search.is-partial-overlay {
+      position: absolute;
+      top: 50%;
+      right: 54px;
+      transform: translateY(-50%);
+      width: 205px;
+      max-width: calc(100% - 114px);
+      background: rgba(255, 255, 255, 0.96);
+      border-color: #cbd5e1;
+      box-shadow: -4px 2px 12px rgba(15, 23, 42, 0.08);
+      z-index: 12;
+    }
+
     .search-loupe {
       color: #6c757d;
-      font-size: 0.92rem;
+      font-size: 0.88rem;
       line-height: 1;
+      flex-shrink: 0;
     }
+
     .filter-search {
       border: 1px solid #dee2e6;
-      border-radius: 0.42rem;
-      background: #f8f9fa;
-      font-size: 0.82rem;
-      min-height: 28px;
-      padding: 0 0.5rem;
-      width: 155px;
+      border-radius: 0.4rem;
+      background: #ffffff;
+      font-size: 0.8rem;
+      min-height: 26px;
+      padding: 0 0.45rem;
+      width: 150px;
+      min-width: 0;
+      flex: 1 1 auto;
     }
+
+    .case-search.is-partial-overlay .filter-search {
+      width: 100%;
+    }
+
     .filter-search:focus {
       outline: none;
       border-color: #0d6efd;
-      background: #fff;
     }
+
     .search-play {
-      width: 28px;
-      height: 28px;
+      width: 26px;
+      height: 26px;
       border: none;
-      border-radius: 0.42rem;
+      border-radius: 0.4rem;
       background: #198754;
-      color: #fff;
+      color: #ffffff;
       display: inline-flex;
       align-items: center;
       justify-content: center;
       cursor: pointer;
-      font-size: 0.9rem;
+      font-size: 0.85rem;
       flex-shrink: 0;
     }
 
-    /* Bouton sandwich et menu flottant transparent avec fin contour */
+    .search-play:hover {
+      background: #157347;
+    }
+
     .toolbar-menu-wrap {
       position: relative;
       flex-shrink: 0;
+      z-index: 25;
     }
+
     .toolbar-toggler {
-      width: 32px;
-      height: 32px;
+      width: 34px;
+      height: 34px;
       padding: 0;
-      border: 1px solid transparent;
+      border: 1px solid #e2e8f0;
       border-radius: 0.65rem;
-      background: rgba(255, 255, 255, 0.75);
+      background: #f8fafc;
       color: #2c2c2c;
       display: inline-flex;
       align-items: center;
@@ -230,41 +306,41 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
       cursor: pointer;
       flex-shrink: 0;
     }
+
     .toolbar-toggler:hover,
     .toolbar-toggler:focus,
     .toolbar-toggler[aria-expanded="true"] {
-      background: #fff;
-      color: #111;
-      border-color: #c5d9f7;
+      background: #eff6ff;
+      color: #1d4ed8;
+      border-color: #bfdbfe;
     }
+
     .toolbar-menu-panel {
       display: none;
       position: absolute;
       top: calc(100% + 0.35rem);
       right: 0;
       width: max-content;
-      min-width: 135px;
-      max-width: 220px;
-      background: rgba(255, 255, 255, 0.82);
+      min-width: 145px;
+      max-width: 230px;
+      background: rgba(255, 255, 255, 0.94);
       backdrop-filter: blur(6px);
       -webkit-backdrop-filter: blur(6px);
       color: #2c2c2c;
-      border: 1px solid rgba(44, 44, 44, 0.22);
+      border: 1px solid rgba(44, 44, 44, 0.2);
       border-radius: 0.75rem;
-      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.08);
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.1);
       padding: 0.3rem 0.25rem;
       z-index: 1040;
       font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-      font-variant: normal;
-      font-variant-caps: normal;
-      text-transform: none;
-      letter-spacing: normal;
     }
+
     .toolbar-menu-panel.is-open {
       display: flex;
       flex-direction: column;
       align-items: flex-start;
     }
+
     .toolbar-menu-item,
     .toolbar-menu-link {
       width: 100%;
@@ -275,62 +351,62 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
       display: inline-flex;
       align-items: center;
       justify-content: space-between;
-      padding: 0.32rem 0.55rem;
+      padding: 0.34rem 0.55rem;
       font-size: 0.88rem;
-      font-weight: 500;
+      font-weight: 400;
       line-height: 1.25;
       text-align: left;
       cursor: pointer;
       white-space: nowrap;
-      font-family: inherit;
-      font-variant: normal;
-      text-transform: none;
-      letter-spacing: normal;
     }
+
     .toolbar-menu-item:hover,
     .toolbar-menu-item:focus,
     .toolbar-menu-link:hover,
     .toolbar-menu-link:focus {
-      background: rgba(255, 255, 255, 0.65);
+      background: #eff6ff;
       border-radius: 0.5rem;
-      color: #111;
+      color: #111827;
     }
+
     .toolbar-submenu {
       display: none;
       width: 100%;
       padding: 0.1rem 0 0.2rem 0.55rem;
     }
+
     .toolbar-submenu.is-open {
       display: flex;
       flex-direction: column;
       align-items: flex-start;
     }
+
     .toolbar-submenu-link {
       display: inline-flex;
       align-items: center;
       padding: 0.26rem 0.45rem;
-      color: #3a3a3a;
+      color: #374151;
       text-decoration: none;
       font-size: 0.83rem;
       font-weight: 400;
       line-height: 1.2;
       white-space: nowrap;
-      font-variant: normal;
-      text-transform: none;
-      letter-spacing: normal;
     }
+
     .toolbar-submenu-link:hover,
     .toolbar-submenu-link:focus {
-      background: rgba(255, 255, 255, 0.65);
+      background: #eff6ff;
       border-radius: 0.4rem;
-      color: #111;
+      color: #111827;
     }
+
     .toolbar-menu-divider {
       width: 100%;
       height: 1px;
       background: rgba(44, 44, 44, 0.14);
       margin: 0.2rem 0;
     }
+
     .toolbar-menu-account {
       display: flex;
       align-items: center;
@@ -341,43 +417,136 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
       white-space: nowrap;
     }
 
-    @media (max-width: 600px) {
-      .page-heading {
-        font-size: 0.92rem;
+    /* Carte compacte et épurée (hauteur réduite ~2/3) */
+    .page-wrap {
+      max-width: var(--row-max);
+      margin: 0.75rem auto;
+      padding: 0 0.75rem 1.5rem;
+    }
+
+    .hotel-form-card {
+      border: 1px solid #e2e8f0;
+      border-radius: 0.9rem;
+      background: #ffffff;
+      box-shadow: 0 3px 12px rgba(15, 23, 42, 0.05);
+    }
+
+    .hotel-form-card .card-body {
+      padding: 1rem 1.2rem !important;
+    }
+
+    .section-tag {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+      font-size: 0.78rem;
+      font-weight: 600;
+      text-transform: uppercase;
+      letter-spacing: 0.04em;
+      color: #0d6efd;
+      margin-bottom: 0.55rem;
+    }
+
+    .hotel-form-card .form-label {
+      font-size: 0.78rem;
+      font-weight: 500;
+      color: #374151;
+      margin-bottom: 0.2rem;
+    }
+
+    .hotel-form-card .form-control,
+    .hotel-form-card .form-select {
+      font-size: 0.84rem;
+      padding: 0.32rem 0.55rem;
+      border-radius: 0.48rem;
+      border-color: #cbd5e1;
+    }
+
+    .hotel-form-card .form-control:focus,
+    .hotel-form-card .form-select:focus {
+      border-color: #0d6efd;
+      box-shadow: 0 0 0 0.16rem rgba(13, 110, 253, 0.14);
+    }
+
+    .hotel-form-card .row.g-compact {
+      --bs-gutter-x: 0.65rem;
+      --bs-gutter-y: 0.5rem;
+    }
+
+    .form-divider {
+      border: 0;
+      border-top: 1px solid #e5e7eb;
+      margin: 0.75rem 0;
+    }
+
+    .field-highlight {
+      outline: 2px solid #0d6efd !important;
+      background-color: #eff6ff !important;
+      transition: background-color 0.4s ease;
+    }
+
+    @media (max-width: 576px) {
+      .navbar.lavache-navbar {
+        min-height: 58px;
+        padding: 0.45rem 0.65rem;
+      }
+      .lavache-navbar .container-fluid {
+        gap: 0.4rem;
+      }
+      .lavache-navbar .navbar-brand img {
+        width: 36px;
+        height: 36px;
+      }
+      .nav-live-info {
+        padding-left: 0.45rem;
+      }
+      .nav-live-sub {
+        font-size: 0.88rem;
+      }
+      .nav-live-date {
+        font-size: 0.72rem;
       }
       .filter-search {
-        width: 96px;
-        font-size: 0.75rem;
-        padding: 0 0.4rem;
+        width: 82px;
+        font-size: 0.74rem;
+      }
+      .case-search.is-partial-overlay {
+        right: 44px;
+        width: 156px;
+        max-width: calc(100% - 94px);
       }
       .toolbar-toggler {
-        width: 28px;
-        height: 28px;
+        width: 30px;
+        height: 30px;
       }
-      .toolbar-menu-item,
-      .toolbar-menu-link {
-        padding: 0.28rem 0.48rem;
-        font-size: 0.83rem;
+      .page-wrap {
+        margin: 0.5rem auto;
+        padding: 0 0.55rem 1.2rem;
+      }
+      .hotel-form-card .card-body {
+        padding: 0.8rem 0.85rem !important;
       }
     }
   </style>
 </head>
 <body>
-  <?php require_once 'nav.php'; ?>
+  <nav class="navbar lavache-navbar sticky-top" id="lavacheMainNavbar">
+    <div class="container-fluid">
+      <a class="navbar-brand" href="index.php" title="Accueil">
+        <img src="vache.png" alt="LaVache">
+      </a>
 
-  <div class="page-wrap">
-    <div class="page-header-bar">
-      <div class="page-brand">
-        <img src="vache.png" alt="LaVache" class="page-logo">
-        <h4 class="page-heading">Préenregistrer un hôtel</h4>
+      <div class="nav-live-info" id="navLiveInfo">
+        <span class="nav-live-sub">Préenregistrer un Hôtel</span>
+        <span class="nav-live-date" id="navDateLine">Vendredi 4 décembre | 01:03:00</span>
       </div>
 
-      <div class="page-header-right">
-        <div class="case-search">
+      <div class="lavache-nav-right">
+        <div class="case-search" id="lavacheCaseSearch">
           <span class="search-loupe"><i class="bi bi-search"></i></span>
           <input type="search" id="searchInput" class="filter-search"
                  placeholder="Champ, hôtel, ville…" autocomplete="off">
-          <button type="button" class="search-play" id="searchPlay" title="Rechercher / Filtrer les champs">
+          <button type="button" class="search-play" id="searchPlay" title="Aller au champ">
             <i class="bi bi-play-fill"></i>
           </button>
         </div>
@@ -421,91 +590,99 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         </div>
       </div>
     </div>
+  </nav>
 
+  <div class="page-wrap" id="lavacheMainContent">
     <?php if ($message): ?>
-      <div class="alert alert-success"><?= htmlspecialchars($message, ENT_QUOTES, 'UTF-8') ?></div>
+      <div class="alert alert-success py-2 px-3 small mb-2"><?= htmlspecialchars($message, ENT_QUOTES, 'UTF-8') ?></div>
     <?php endif; ?>
     <?php if ($error): ?>
-      <div class="alert alert-danger"><?= htmlspecialchars($error, ENT_QUOTES, 'UTF-8') ?></div>
+      <div class="alert alert-danger py-2 px-3 small mb-2"><?= htmlspecialchars($error, ENT_QUOTES, 'UTF-8') ?></div>
     <?php endif; ?>
 
-    <div class="card shadow-sm">
-      <div class="card-body p-4">
+    <div class="card hotel-form-card">
+      <div class="card-body">
         <form method="POST">
           <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($_SESSION['csrf_token'], ENT_QUOTES, 'UTF-8') ?>">
-          <h5 class="mb-3">Informations hôtel</h5>
-          <div class="row g-3">
-            <div class="col-md-8">
+
+          <div class="section-tag"><i class="bi bi-building"></i> Informations hôtel</div>
+          <div class="row g-compact">
+            <div class="col-sm-6">
               <label class="form-label">Nom de l'hôtel *</label>
-              <input type="text" name="nom" class="form-control" required>
+              <input type="text" name="nom" class="form-control" placeholder="Ex. Hôtel du Parc" required>
             </div>
-            <div class="col-md-4">
+            <div class="col-sm-3">
               <label class="form-label">Étoiles</label>
               <select name="etoiles" class="form-select">
-                <option value="1">1</option>
-                <option value="2">2</option>
-                <option value="3" selected>3</option>
-                <option value="4">4</option>
-                <option value="5">5</option>
+                <option value="1">1 ★</option>
+                <option value="2">2 ★★</option>
+                <option value="3" selected>3 ★★★</option>
+                <option value="4">4 ★★★★</option>
+                <option value="5">5 ★★★★★</option>
               </select>
             </div>
-            <div class="col-md-12">
+            <div class="col-sm-3">
+              <label class="form-label">Logo (fichier)</label>
+              <input type="text" name="logo" class="form-control" value="vache.png">
+            </div>
+
+            <div class="col-sm-6">
               <label class="form-label">Adresse *</label>
-              <input type="text" name="adresse" class="form-control" required>
+              <input type="text" name="adresse" class="form-control" placeholder="12 rue de la Paix" required>
             </div>
-            <div class="col-md-4">
-              <label class="form-label">Code postal</label>
-              <input type="text" name="code_postal" class="form-control">
+            <div class="col-sm-2">
+              <label class="form-label">CP</label>
+              <input type="text" name="code_postal" class="form-control" placeholder="75002">
             </div>
-            <div class="col-md-4">
+            <div class="col-sm-4">
               <label class="form-label">Ville</label>
               <input type="text" name="ville" class="form-control" value="Paris">
             </div>
-            <div class="col-md-4">
+
+            <div class="col-sm-4">
               <label class="form-label">Téléphone</label>
-              <input type="text" name="telephone" class="form-control">
+              <input type="text" name="telephone" class="form-control" placeholder="01 42 00 00 00">
             </div>
-            <div class="col-md-6">
+            <div class="col-sm-4">
               <label class="form-label">Email hôtel</label>
-              <input type="email" name="email_hotel" class="form-control">
+              <input type="email" name="email_hotel" class="form-control" placeholder="contact@hotel.fr">
             </div>
-            <div class="col-md-6">
-              <label class="form-label">URL site web (pour Réserver)</label>
+            <div class="col-sm-4">
+              <label class="form-label">Site web (Réserver)</label>
               <input type="url" name="url" class="form-control" placeholder="https://www.hotel.fr">
-            </div>
-            <div class="col-md-6">
-              <label class="form-label">Logo (nom fichier)</label>
-              <input type="text" name="logo" class="form-control" value="vache.png">
             </div>
           </div>
 
-          <hr class="my-4">
-          <h5 class="mb-3">Compte hôtelier (optionnel)</h5>
-          <p class="text-muted small">Si tu remplis ces champs, un compte hôtelier est créé automatiquement.</p>
-          <div class="row g-3">
-            <div class="col-md-6">
+          <hr class="form-divider">
+
+          <div class="d-flex flex-wrap align-items-baseline justify-content-between gap-2 mb-1">
+            <span class="section-tag mb-0"><i class="bi bi-person-badge"></i> Compte hôtelier</span>
+            <span class="text-muted" style="font-size: 0.73rem;">Optionnel : crée un accès dédié si l'email est renseigné.</span>
+          </div>
+          <div class="row g-compact">
+            <div class="col-sm-4">
               <label class="form-label">Email de connexion</label>
-              <input type="email" name="email_user" class="form-control">
+              <input type="email" name="email_user" class="form-control" placeholder="hotelier@exemple.fr">
             </div>
-            <div class="col-md-6">
+            <div class="col-sm-3">
               <label class="form-label">Mot de passe</label>
               <input type="text" name="password" class="form-control" value="password">
             </div>
-            <div class="col-md-6">
+            <div class="col-sm-3">
               <label class="form-label">Nom</label>
               <input type="text" name="nom_user" class="form-control">
             </div>
-            <div class="col-md-6">
+            <div class="col-sm-2">
               <label class="form-label">Prénom</label>
               <input type="text" name="prenom_user" class="form-control">
             </div>
           </div>
 
-          <div class="mt-4">
-            <button type="submit" class="btn btn-primary">
-              <i class="bi bi-plus-circle"></i> Préenregistrer l'hôtel
+          <div class="d-flex align-items-center justify-content-end gap-2 mt-3 pt-1">
+            <a href="hotels.php" class="btn btn-sm btn-outline-secondary px-3">Retour à la liste</a>
+            <button type="submit" class="btn btn-sm btn-primary px-3">
+              <i class="bi bi-plus-circle me-1"></i>Préenregistrer
             </button>
-            <a href="hotels.php" class="btn btn-outline-secondary">Retour à la liste</a>
           </div>
         </form>
       </div>
@@ -514,15 +691,43 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
   <script>
-    function syncNavHeight() {
-      const nav = document.querySelector('.navbar');
-      if (!nav) return;
-      document.documentElement.style.setProperty('--nav-height', nav.offsetHeight + 'px');
+    function syncLavacheNavHeight() {
+      const nav = document.getElementById('lavacheMainNavbar');
+      if (nav) {
+        document.documentElement.style.setProperty('--nav-height', nav.offsetHeight + 'px');
+      }
     }
-    syncNavHeight();
-    window.addEventListener('resize', syncNavHeight);
 
-    // Menu sandwich flottant + sous-menu Admin
+    function updateLavacheClock() {
+      const now = new Date();
+      const dateStr = now.toLocaleDateString('fr-FR', {
+        weekday: 'long',
+        day: 'numeric',
+        month: 'long'
+      });
+      const timeStr = now.toLocaleTimeString('fr-FR', { hour12: false });
+      const el = document.getElementById('navDateLine');
+      if (el) {
+        el.textContent = dateStr.charAt(0).toUpperCase() + dateStr.slice(1) + ' | ' + timeStr;
+      }
+    }
+
+    function enablePartialSearchOverlay() {
+      const searchBox = document.getElementById('lavacheCaseSearch');
+      if (searchBox) {
+        searchBox.classList.add('is-partial-overlay');
+        syncLavacheNavHeight();
+      }
+    }
+
+    syncLavacheNavHeight();
+    updateLavacheClock();
+    setInterval(updateLavacheClock, 1000);
+    window.addEventListener('resize', syncLavacheNavHeight);
+    window.addEventListener('load', function () {
+      setTimeout(enablePartialSearchOverlay, 2000);
+    });
+
     const menuToggle = document.getElementById('toolbarMenuToggle');
     const menuPanel = document.getElementById('toolbarMenuPanel');
     const adminToggle = document.getElementById('adminSubmenuToggle');
@@ -547,19 +752,21 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
       }
     });
 
-    // Recherche rapide dans les champs du formulaire (focus / surbrillance)
     function focusMatchingField() {
       const raw = (document.getElementById('searchInput')?.value || '').trim().toLowerCase();
       if (!raw) return;
       const fields = document.querySelectorAll('form input, form select');
       for (const el of fields) {
         if (el.type === 'hidden') continue;
-        const labelText = (el.closest('.col-md-4, .col-md-6, .col-md-8, .col-md-12')?.querySelector('.form-label')?.textContent || '').toLowerCase();
+        const wrapper = el.closest('[class*="col-"]');
+        const labelText = (wrapper?.querySelector('.form-label')?.textContent || '').toLowerCase();
         const nameAttr = (el.name || '').toLowerCase();
         const valAttr = (el.value || '').toLowerCase();
         if (labelText.includes(raw) || nameAttr.includes(raw) || valAttr.includes(raw)) {
           el.scrollIntoView({ behavior: 'smooth', block: 'center' });
           el.focus();
+          el.classList.add('field-highlight');
+          setTimeout(() => el.classList.remove('field-highlight'), 1400);
           break;
         }
       }
