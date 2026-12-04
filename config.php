@@ -8,7 +8,6 @@
 $host     = 'mysql291.eu002';
 $dbname   = 'lavachpsergelv60.mysql.db';
 $username = 'sergelv60'; // Change si besoin
-$dbname   = 'lavachpsergelv60';
 $username = 'lavachpsergelv60'; // Change si besoin
 $password = 'lavache-serGe6';            // Mets ton mot de passe MySQL s'il y en a un
 
