@@ -4,17 +4,17 @@
 // Connexion à la base de données Lavache
 // =============================================
 
-// Paramètres de connexion
+// Paramètres de connexion OVH
 $host     = 'mysql291.eu002';
-$dbname   = 'lavachpsergelv60.mysql.db';
-$username = 'sergelv60'; // Change si besoin
-$username = 'lavachpsergelv60'; // Change si besoin
-$password = 'lavache-serGe6';            // Mets ton mot de passe MySQL s'il y en a un
+$port     = '3306';
+$dbname   = 'lavachpsergelv60';
+$username = 'lavachpsergelv60';
+$password = 'lavache-serGe6';
 
 try {
-    // Création de la connexion PDO
+    // Création de la connexion PDO en TCP sur le port 3306
     $pdo = new PDO(
-        "mysql:host=$host;dbname=$dbname;charset=utf8mb4",
+        "mysql:host={$host};port={$port};dbname={$dbname};charset=utf8mb4",
         $username,
         $password,
         [
@@ -28,3 +28,4 @@ try {
     // En cas d'erreur
     die("Erreur de connexion à la base de données : " . $e->getMessage());
 }
+?>
