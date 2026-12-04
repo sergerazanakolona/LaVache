@@ -5,10 +5,10 @@
 // =============================================
 
 // Paramètres de connexion OVH
-$host     = 'mysql291.eu002';
+$host     = 'lavachpsergelv60.mysql.db';
 $port     = '3306';
-$dbname   = 'lavachpsergelv60';
-$username = 'lavachpsergelv60';
+$dbname   = 'sergelv60';
+$username = 'sergelv60';
 $password = 'lavache-serGe6';
 
 try {
