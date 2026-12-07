@@ -1,66 +1,173 @@
 <?php
-// =============================================
-// utilisateur.php
-// Splash vache.png + vache.mp3
-// Recherche souple : familial → Familiale
-// Rythme dynamique : 5 hôtels visibles -> 1 pub
-// =============================================
+require_once 'auth.php';
+requireRoles(['admin', 'hotelier']);
 
-session_start();
+// Chargement de config.php (compatible depuis lavache/hotels/hotels.php ou la racine)
+$configPath = file_exists(__DIR__ . '/../../config.php')
+    ? __DIR__ . '/../../config.php'
+    : __DIR__ . '/config.php';
+require_once $configPath;
+
+if (session_status() === PHP_SESSION_NONE) {
+    session_start();
+}
+
 $isLoggedIn = !empty($_SESSION['user_id']);
-$userRole = strtolower((string) ($_SESSION['user_role'] ?? $_SESSION['role'] ?? ''));
-$isAdmin = ($userRole === 'admin');
-$userLabel = trim((string) ($_SESSION['user_name'] ?? $_SESSION['username'] ?? $_SESSION['email'] ?? ''));
+$userRole   = strtolower((string) ($_SESSION['user_role'] ?? $_SESSION['role'] ?? ''));
+$isAdmin    = function_exists('isAdmin') ? (bool) isAdmin() : ($userRole === 'admin');
+$userLabel  = trim((string) ($_SESSION['user_name'] ?? $_SESSION['username'] ?? $_SESSION['email'] ?? ''));
 if ($userLabel === '' && $isLoggedIn) {
     $userLabel = $isAdmin ? 'Admin' : 'Compte';
 }
-require_once 'config.php';
 
-$sql = "SELECT o.*, h.nom, h.etoiles, h.adresse, h.code_postal, h.ville,
-               h.telephone, h.email, h.logo, h.url
-        FROM offres o
-        JOIN hotels h ON o.hotel_id = h.id
-        WHERE o.statut = 'active'
-        ORDER BY o.created_at DESC";
-$stmt = $pdo->query($sql);
-$offres = $stmt->fetchAll();
+if (empty($_SESSION['csrf_token'])) {
+    $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
+}
 
-$shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' : 'http')
-           . '://' . ($_SERVER['HTTP_HOST'] ?? 'localhost')
-           . '/lavache/utilisateur.php';
+$flashMessage = null;
+$flashType = 'success';
+
+$typesChambreAutorises = ['Simple', 'Double', 'Triple', 'Familliale', 'Suite'];
+
+// Détection dynamique des colonnes optionnelles sur `offres` et `hotels`
+$offreColumns = [];
+try {
+    $colStmt = $pdo->query("SHOW COLUMNS FROM offres");
+    foreach ($colStmt->fetchAll() as $col) {
+        $offreColumns[$col['Field']] = true;
+    }
+} catch (Throwable $e) {
+    $offreColumns = ['hotel_id' => true, 'type_chambre' => true, 'prix' => true, 'statut' => true];
+}
+
+$hotelColumns = [];
+try {
+    $hColStmt = $pdo->query("SHOW COLUMNS FROM hotels");
+    foreach ($hColStmt->fetchAll() as $col) {
+        $hotelColumns[$col['Field']] = true;
+    }
+} catch (Throwable $e) {
+    $hotelColumns = [];
+}
+
+// Traitement de la publication d'une offre depuis le pop-up
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'publier_offre') {
+    $token = $_POST['csrf_token'] ?? '';
+    if (!hash_equals($_SESSION['csrf_token'], $token)) {
+        $flashMessage = "Jeton de sécurité invalide. Veuillez réessayer.";
+        $flashType = 'danger';
+    } else {
+        $hotelId     = isset($_POST['hotel_id']) ? (int) $_POST['hotel_id'] : 0;
+        $typeChambre = trim((string) ($_POST['type_chambre'] ?? ''));
+        $prixRaw     = str_replace(',', '.', trim((string) ($_POST['prix'] ?? '0')));
+        $prix        = (float) $prixRaw;
+        $statut      = ($_POST['statut'] ?? 'active') === 'inactive' ? 'inactive' : 'active';
+
+        $stmtHotel = $pdo->prepare("SELECT id, nom FROM hotels WHERE id = :id LIMIT 1");
+        $stmtHotel->execute([':id' => $hotelId]);
+        $hotelCible = $stmtHotel->fetch();
+
+        if (!$hotelCible) {
+            $flashMessage = "Hôtel introuvable.";
+            $flashType = 'danger';
+        } elseif (!in_array($typeChambre, $typesChambreAutorises, true) || $prix <= 0) {
+            $flashMessage = "Veuillez sélectionner un type de chambre valide et saisir un tarif supérieur à 0 €.";
+            $flashType = 'warning';
+        } else {
+            $fields = ['hotel_id', 'type_chambre', 'prix', 'statut'];
+            $placeholders = [':hotel_id', ':type_chambre', ':prix', ':statut'];
+            $params = [
+                ':hotel_id'     => $hotelId,
+                ':type_chambre' => $typeChambre,
+                ':prix'         => $prix,
+                ':statut'       => $statut,
+            ];
+
+            if (!empty($offreColumns['created_at'])) {
+                $fields[] = 'created_at';
+                $placeholders[] = 'NOW()';
+            }
+
+            $sqlInsert = "INSERT INTO offres (" . implode(', ', $fields) . ") VALUES (" . implode(', ', $placeholders) . ")";
+            $stmtInsert = $pdo->prepare($sqlInsert);
+            $stmtInsert->execute($params);
+
+            $flashMessage = "Offre <strong>" . htmlspecialchars($typeChambre, ENT_QUOTES, 'UTF-8') . "</strong> ("
+                . number_format($prix, 2, ',', ' ') . " €) publiée pour <strong>"
+                . htmlspecialchars($hotelCible['nom'], ENT_QUOTES, 'UTF-8') . "</strong>.";
+        }
+    }
+}
+
+// Récupération de la liste des hôtels
+$etoilesSelect = !empty($hotelColumns['etoiles']) ? "etoiles" : "0 AS etoiles";
+$hotels = $pdo->query("
+    SELECT id, nom, adresse, code_postal, ville, {$etoilesSelect}
+    FROM hotels
+    ORDER BY nom ASC
+")->fetchAll();
 ?>
 <!DOCTYPE html>
 <html lang="fr">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
-  <meta name="theme-color" content="#0d6efd">
-  <title>LaVache – Today's Hotels &amp; Rooms</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Today's Hotels &amp; Rooms – LaVache</title>
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
   <style>
     :root {
-      --row-max: 760px;
+      --row-max: 900px;
       --nav-height: 66px;
     }
+
     body {
-      background: #e9ecef;
-      min-height: 100vh;
-      min-height: 100dvh;
-      padding-bottom: calc(1rem + env(safe-area-inset-bottom));
-      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      background-color: #f0f2f5;
+      color: #111827;
       margin: 0;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
     }
 
-    /* Masquer toute ancienne navbar résiduelle */
+    /* Splash vache.png + vache.mp3 */
+    #splash {
+      position: fixed;
+      inset: 0;
+      z-index: 9999;
+      background: #0d6efd;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      transition: opacity 0.45s ease, visibility 0.45s ease;
+    }
+
+    #splash.hide {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
+
+    .splash-logo {
+      width: 80px;
+      height: 80px;
+      object-fit: contain;
+      border-radius: 20px;
+      background: #fff;
+      padding: 10px;
+      animation: splashGrow 2.5s ease-out forwards;
+    }
+
+    @keyframes splashGrow {
+      from { transform: scale(0.55); opacity: 0.85; }
+      to   { transform: scale(1.4); opacity: 1; }
+    }
+
     body > nav.navbar:not(.lavache-navbar) {
       display: none !important;
     }
 
-    /* Navbar unifiée issue de lavache.php */
     .navbar.lavache-navbar {
       min-height: 66px;
-      padding: max(0.55rem, env(safe-area-inset-top)) 1rem 0.55rem 1rem !important;
+      padding: max(0.55rem, env(safe-area-inset-top)) 1rem 0.55rem 1rem;
       background-color: #ffffff;
       border-bottom: 2px solid #cbd5e1;
       box-shadow: 0 2px 10px rgba(15, 23, 42, 0.04);
@@ -72,7 +179,7 @@ $shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' :
       display: flex;
       flex-wrap: nowrap;
       align-items: center;
-      justify-content: space-between !important;
+      justify-content: space-between;
       gap: 0.65rem;
       min-width: 0;
     }
@@ -81,10 +188,10 @@ $shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' :
       display: inline-flex;
       align-items: center;
       gap: 0.65rem;
-      margin: 0 !important;
+      margin: 0;
       padding: 0;
       font-size: 1.38rem;
-      font-weight: 400 !important;
+      font-weight: 400;
       color: #111827;
       letter-spacing: -0.01em;
       text-decoration: none;
@@ -98,8 +205,8 @@ $shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' :
     }
 
     .lavache-navbar .navbar-brand img {
-      width: 44px !important;
-      height: 44px !important;
+      width: 44px;
+      height: 44px;
       object-fit: contain;
       border-radius: 0.65rem;
       background: #f8fafc;
@@ -124,8 +231,8 @@ $shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' :
 
     .nav-live-sub {
       font-size: 1.04rem;
-      font-weight: 400 !important;
-      color: #dc3545 !important;
+      font-weight: 400;
+      color: #dc3545;
       font-variant: small-caps;
       letter-spacing: 0.03em;
       white-space: nowrap;
@@ -135,7 +242,7 @@ $shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' :
 
     .nav-live-date {
       font-size: 0.85rem;
-      font-weight: 400 !important;
+      font-weight: 400;
       color: #6b7280;
       font-variant-numeric: tabular-nums;
       margin-top: 0.12rem;
@@ -148,17 +255,17 @@ $shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' :
       display: inline-flex;
       flex-wrap: nowrap;
       align-items: center;
-      gap: 0.4rem;
+      gap: 0.5rem;
       flex-shrink: 0;
       z-index: 10;
     }
 
-    /* Champ de recherche intégré dans le navbar */
     .case-search {
       display: inline-flex;
       flex-wrap: nowrap;
       align-items: center;
       gap: 0.3rem;
+      height: 34px;
       min-height: 34px;
       padding: 0.15rem 0.35rem;
       border-radius: 0.55rem;
@@ -170,14 +277,14 @@ $shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' :
       transition: width 0.25s ease, box-shadow 0.25s ease, background-color 0.25s ease;
     }
 
-    /* Après 2s : passe partiellement au-dessus du texte à gauche uniquement pour la largeur qui dépasse */
+    /* Après 2s : chevauche partiellement ce qui dépasse à gauche sans couvrir le logo, avec espace avant le calendrier */
     .case-search.is-partial-overlay {
       position: absolute;
       top: 50%;
-      right: 54px;
+      right: 46px;
       transform: translateY(-50%);
       width: 205px;
-      max-width: calc(100% - 114px);
+      max-width: calc(100% - 106px);
       background: rgba(255, 255, 255, 0.96);
       border-color: #cbd5e1;
       box-shadow: -4px 2px 12px rgba(15, 23, 42, 0.08);
@@ -196,6 +303,7 @@ $shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' :
       border-radius: 0.4rem;
       background: #ffffff;
       font-size: 0.8rem;
+      height: 26px;
       min-height: 26px;
       padding: 0 0.45rem;
       width: 150px;
@@ -227,451 +335,203 @@ $shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' :
       flex-shrink: 0;
     }
 
-    .search-play:hover {
-      background: #157347;
-    }
-
-    /* Bouton sandwich et menu flottant */
-    .toolbar-menu-wrap {
-      position: relative;
-      flex-shrink: 0;
-      z-index: 25;
-    }
-
-    .toolbar-toggler {
+    /* Icône calendrier colorée sans contour, alignée sur l'épaisseur de .case-search / .filter-search */
+    .nav-calendar-link {
       width: 34px;
       height: 34px;
       padding: 0;
-      border: 1px solid #e2e8f0;
-      border-radius: 0.65rem;
-      background: #f8fafc;
-      color: #2c2c2c;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      font-size: 1.15rem;
-      line-height: 1;
-      cursor: pointer;
-      flex-shrink: 0;
-    }
-
-    .toolbar-toggler:hover,
-    .toolbar-toggler:focus,
-    .toolbar-toggler[aria-expanded="true"] {
-      background: #eff6ff;
-      color: #1d4ed8;
-      border-color: #bfdbfe;
-    }
-
-    .toolbar-menu-panel {
-      display: none;
-      position: absolute;
-      top: calc(100% + 0.35rem);
-      right: 0;
-      width: max-content;
-      min-width: 145px;
-      max-width: 230px;
-      background: rgba(255, 255, 255, 0.94);
-      backdrop-filter: blur(8px);
-      -webkit-backdrop-filter: blur(8px);
-      color: #2c2c2c;
-      border: 1px solid rgba(44, 44, 44, 0.2);
-      border-radius: 0.75rem;
-      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.1);
-      padding: 0.35rem 0.3rem;
-      z-index: 1040;
-      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-    }
-
-    .toolbar-menu-panel.is-open {
-      display: flex;
-      flex-direction: column;
-      align-items: flex-start;
-    }
-
-    .toolbar-menu-item,
-    .toolbar-menu-link {
-      width: 100%;
       border: none;
       background: transparent;
-      color: #2c2c2c;
+      color: #0d6efd;
       text-decoration: none;
       display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      font-size: 1.45rem;
+      line-height: 1;
+      flex-shrink: 0;
+      position: relative;
+      z-index: 15;
+      transition: color 0.15s ease, transform 0.15s ease;
+    }
+
+    .nav-calendar-link:hover,
+    .nav-calendar-link:focus {
+      color: #1d4ed8;
+      transform: scale(1.06);
+    }
+
+    .page-wrap {
+      max-width: var(--row-max);
+      margin: 1rem auto;
+      padding: 0 0.85rem 2.5rem;
+    }
+
+    .hotel-row-card {
+      background-color: #ffffff;
+      border: 1px solid #e5e7eb;
+      border-radius: 0.65rem;
+      padding: 0.65rem 0.85rem;
+      margin-bottom: 0.6rem;
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03);
+      display: flex;
       align-items: center;
       justify-content: space-between;
-      padding: 0.35rem 0.55rem;
-      font-size: 0.88rem;
-      font-weight: 400;
-      line-height: 1.25;
-      text-align: left;
-      cursor: pointer;
-      white-space: nowrap;
+      gap: 0.6rem;
     }
 
-    .toolbar-menu-item:hover,
-    .toolbar-menu-item:focus,
-    .toolbar-menu-link:hover,
-    .toolbar-menu-link:focus {
-      background: #eff6ff;
-      border-radius: 0.5rem;
-      color: #111827;
+    .hotel-row-card.is-hidden {
+      display: none !important;
     }
 
-    .toolbar-submenu {
-      display: none;
-      width: 100%;
-      padding: 0.1rem 0 0.2rem 0.55rem;
-    }
-
-    .toolbar-submenu.is-open {
-      display: flex;
-      flex-direction: column;
-      align-items: flex-start;
-    }
-
-    .toolbar-submenu-link {
-      display: inline-flex;
-      align-items: center;
-      padding: 0.28rem 0.45rem;
-      color: #374151;
-      text-decoration: none;
-      font-size: 0.83rem;
-      font-weight: 400;
-      line-height: 1.2;
-      white-space: nowrap;
-    }
-
-    .toolbar-submenu-link:hover,
-    .toolbar-submenu-link:focus {
-      background: #eff6ff;
-      border-radius: 0.4rem;
-      color: #111827;
-    }
-
-    .toolbar-menu-divider {
-      width: 100%;
-      height: 1px;
-      background: rgba(44, 44, 44, 0.14);
-      margin: 0.2rem 0;
-    }
-
-    .toolbar-menu-account {
-      display: flex;
-      align-items: center;
-      gap: 0.4rem;
-      padding: 0.28rem 0.55rem;
-      font-size: 0.82rem;
-      color: #2c2c2c;
-      white-space: nowrap;
-    }
-
-    /* Conteneur principal */
-    .wrap {
-      max-width: var(--row-max);
-      margin: 0 auto;
-      padding: 0.65rem 0.85rem 0.85rem;
-    }
-
-    /* Carte hôtel compacte SANS logo */
-    .dash-row {
-      display: grid;
-      grid-template-columns: minmax(0, 1.4fr) auto auto;
-      align-items: center;
-      gap: 0.5rem 0.65rem;
-      background: #fff;
-      border-radius: 0.85rem;
-      padding: 0.55rem 0.75rem;
-      margin-bottom: 0.55rem;
-      max-height: 84px;
-      overflow: hidden;
-      box-shadow: 0 2px 8px rgba(0,0,0,0.05);
-      border: 1px solid rgba(0,0,0,0.05);
-    }
-    .dash-row.is-hidden { display: none !important; }
-
-    /* Encadré publicitaire */
-    .ad-row {
-      background: #fff;
-      border-radius: 1rem;
-      padding: 0.65rem;
-      margin-bottom: 0.65rem;
-      box-shadow: 0 2px 12px rgba(0,0,0,0.05);
-      border: 1px dashed #0d6efd;
-      text-align: center;
-    }
-    .ad-container {
-      position: relative;
-      width: 100%;
-      border-radius: 0.75rem;
-      overflow: hidden;
-      background: #f8f9fa;
-    }
-    .ad-image {
-      width: 100%;
-      height: auto;
-      max-height: 180px;
-      object-fit: cover;
-      display: block;
-      border-radius: 0.65rem;
-    }
-    .ad-badge {
-      position: absolute;
-      top: 6px;
-      right: 6px;
-      background: rgba(0, 0, 0, 0.65);
-      color: #fff;
-      font-size: 0.65rem;
-      padding: 2px 6px;
-      border-radius: 4px;
-      text-transform: uppercase;
-      letter-spacing: 0.5px;
-    }
-
-    .col-left { display: flex; align-items: center; min-width: 0; }
-    .hotel-info { min-width: 0; line-height: 1.28; width: 100%; }
-    .hotel-line-1 { display: flex; align-items: center; gap: 0.35rem; min-width: 0; }
-    .hotel {
-      font-size: 0.94rem;
-      font-weight: 500;
-      color: #000;
-      text-transform: lowercase;
-      font-variant: small-caps;
-      letter-spacing: 0.03em;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-    .stars { font-size: 0.72rem; color: #ffc107; flex-shrink: 0; }
-    .addr {
-      font-size: 0.74rem;
-      color: #6c757d;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-    .col-mid { text-align: right; line-height: 1.2; white-space: nowrap; }
-    .type {
-      font-size: 0.75rem;
-      color: #dc3545;
-      max-width: 115px;
-      overflow: hidden;
-      text-overflow: ellipsis;
-    }
-    .price {
-      font-size: 1rem;
-      font-weight: 600;
-      color: #dc3545;
-    }
-    .actions { display: flex; align-items: center; gap: 0.3rem; flex-shrink: 0; }
-    .act {
-      display: inline-flex; align-items: center; justify-content: center;
-      border: none; border-radius: 0.5rem; background: #f1f3f5; color: #212529;
-      text-decoration: none; width: 32px; height: 32px; font-size: 0.9rem; cursor: pointer;
-    }
-    .act:hover { background: #e2e6ea; color: #000; }
-    .act-book {
-      width: auto; padding: 0 0.6rem; height: 32px;
-      background: #198754; color: #fff; font-size: 0.78rem; font-weight: 600;
-      gap: 0.25rem; white-space: nowrap; border: 1px solid #157347;
-    }
-    .act-book:hover, .act-book:focus {
-      background: #157347; color: #fff;
-    }
-    .act-eye { background: #e7f1ff; color: #0d6efd; }
-    .act-eye:hover { background: #d0e3ff; color: #0a58ca; }
-    .act.is-off { opacity: 0.35; pointer-events: none; }
-    .empty {
-      background: #fff; border-radius: 1rem; padding: 2rem 1rem;
-      text-align: center; color: #6c757d;
-    }
-
-    /* Modale compacte avec date centrée + icônes Share, Call, Mail */
-    .modal-compact .modal-dialog {
-      max-width: 305px;
-      margin: 0.75rem auto;
-    }
-    .modal-compact .modal-content {
-      border-radius: 0.95rem;
-      box-shadow: 0 10px 28px rgba(0,0,0,0.24);
+    .lavache-ad-row {
       background-color: #ffffff;
-      color: #111;
+      border: 1px solid #e5e7eb;
+      border-radius: 0.65rem;
+      padding: 0.45rem 0.65rem;
+      margin-bottom: 0.6rem;
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03);
+      overflow: hidden;
     }
-    .modal-compact .modal-header {
-      position: relative;
-      display: flex;
-      justify-content: center;
-      align-items: center;
-      padding: 0.55rem 1.8rem 0.2rem;
+
+    .lavache-ad-row img {
+      display: block;
+      width: 100%;
+      max-height: 135px;
+      object-fit: cover;
+      border-radius: 0.45rem;
     }
-    .modal-compact .modal-date {
-      font-size: 0.72rem;
-      color: #495057;
+
+    .hotel-info {
+      min-width: 0;
+      flex: 1 1 auto;
+      overflow: hidden;
+    }
+
+    .hotel-line-1 {
+      font-size: 0.98rem;
       font-weight: 600;
-      font-variant-numeric: tabular-nums;
-      text-align: center;
+      color: #111827;
+      line-height: 1.25;
       white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
-    .modal-compact .btn-close {
-      position: absolute;
-      right: 0.55rem;
-      top: 50%;
-      transform: translateY(-50%);
-      margin: 0;
-      font-size: 0.62rem;
-      padding: 0.3rem;
-    }
-    .modal-compact .modal-body {
-      padding: 0.25rem 0.85rem 0.75rem;
-      text-align: center;
-      line-height: 1.3;
-    }
-    .modal-compact .modal-hotel-line {
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      gap: 0.3rem;
-      flex-wrap: wrap;
-    }
-    .modal-compact .modal-hotel {
-      font-size: 0.96rem;
-      font-weight: 600;
-      color: #000;
+
+    .hotel-name {
       text-transform: lowercase;
       font-variant: small-caps;
+      font-variant-caps: small-caps;
       letter-spacing: 0.03em;
     }
-    .modal-compact .modal-addr {
-      font-size: 0.73rem;
-      color: #495057;
-      margin-top: 0.15rem;
+
+    .hotel-stars {
+      color: #f59f00;
+      font-size: 0.85rem;
+      margin-left: 0.3rem;
     }
-    .modal-compact .modal-room-price {
-      margin-top: 0.45rem;
-      padding: 0.35rem 0.5rem;
-      background: #fff5f5;
-      border-radius: 0.55rem;
+
+    .hotel-line-2 {
       font-size: 0.82rem;
-      color: #b02a37;
-      font-weight: 500;
+      color: #4b5563;
+      line-height: 1.25;
+      margin-top: 0.15rem;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
-    .modal-compact .modal-price {
-      font-size: 1.08rem;
-      font-weight: 700;
-      color: #b02a37;
-      margin-left: 0.25rem;
-    }
-    .modal-compact .modal-actions {
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      gap: 0.45rem;
-      margin: 0.6rem 0 0.55rem;
-    }
-    .modal-compact .modal-contact-icons {
-      display: flex;
-      justify-content: center;
-      align-items: center;
-      gap: 0.55rem;
-    }
-    .modal-compact .modal-icon-btn {
-      width: 34px;
-      height: 34px;
-      border-radius: 0.55rem;
+
+    .btn-publier-offre {
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      background: #f1f3f5;
-      color: #212529;
-      font-size: 0.92rem;
-      text-decoration: none;
-      border: 1px solid #dee2e6;
-      transition: background 0.15s ease;
-    }
-    .modal-compact .modal-icon-btn:hover {
-      background: #e2e6ea;
-      color: #000;
-    }
-    .modal-compact .modal-icon-btn.is-off {
-      opacity: 0.35;
-      pointer-events: none;
-    }
-    .modal-compact .modal-code {
-      font-size: 0.73rem;
-      color: #111;
-      background: #f8f9fa;
-      border: 1px dashed #ced4da;
-      border-radius: 0.45rem;
-      padding: 0.2rem 0.5rem;
-      display: inline-block;
-    }
-    .modal-compact .modal-direct {
-      font-size: 0.68rem;
-      color: #6c757d;
-      margin-top: 0.3rem;
+      width: auto;
+      min-width: max-content;
+      height: auto;
+      background-color: #198754;
+      border-color: #198754;
+      color: #ffffff;
+      font-size: 0.78rem;
+      font-weight: 400;
+      line-height: 1;
+      padding: 0.35rem 0.6rem;
+      white-space: nowrap !important;
+      word-break: keep-all;
+      text-transform: lowercase;
+      font-variant: small-caps;
+      font-variant-caps: small-caps;
+      letter-spacing: 0.02em;
+      flex: 0 0 auto !important;
     }
 
-    #splash {
-      position: fixed; inset: 0; z-index: 9999; background: #0d6efd;
-      display: flex; align-items: center; justify-content: center;
-      transition: opacity 0.45s ease, visibility 0.45s ease;
+    .btn-publier-offre:hover,
+    .btn-publier-offre:focus {
+      background-color: #157347;
+      border-color: #146c43;
+      color: #ffffff;
     }
-    #splash.hide { opacity: 0; visibility: hidden; pointer-events: none; }
-    .splash-logo {
-      width: 80px; height: 80px; object-fit: contain; border-radius: 20px;
-      background: #fff; padding: 10px; animation: splashGrow 2.5s ease-out forwards;
+
+    .modal-hotel-address {
+      font-size: 0.84rem;
+      color: #4b5563;
+      margin-top: 0.2rem;
     }
-    @keyframes splashGrow {
-      from { transform: scale(0.55); opacity: 0.85; }
-      to   { transform: scale(1.4); opacity: 1; }
-    }
+
     @media (max-width: 576px) {
       .navbar.lavache-navbar {
         min-height: 58px;
-        padding: 0.45rem 0.65rem !important;
+        padding: 0.45rem 0.65rem;
       }
       .lavache-navbar .container-fluid {
         gap: 0.4rem;
       }
       .lavache-navbar .navbar-brand img {
-        width: 36px !important;
-        height: 36px !important;
+        width: 36px;
+        height: 36px;
       }
       .nav-live-info {
         padding-left: 0.45rem;
       }
       .nav-live-sub {
-        font-size: 0.86rem;
+        font-size: 0.88rem;
       }
       .nav-live-date {
-        font-size: 0.7rem;
+        font-size: 0.72rem;
+      }
+      .lavache-nav-right {
+        gap: 0.45rem;
+      }
+      .case-search {
+        height: 30px;
+        min-height: 30px;
       }
       .filter-search {
         width: 82px;
+        height: 24px;
+        min-height: 24px;
         font-size: 0.74rem;
       }
-      .case-search.is-partial-overlay {
-        right: 44px;
-        width: 156px;
-        max-width: calc(100% - 94px);
+      .search-play {
+        width: 24px;
+        height: 24px;
       }
-      .toolbar-toggler {
+      .case-search.is-partial-overlay {
+        right: 40px;
+        width: 156px;
+        max-width: calc(100% - 88px);
+      }
+      .nav-calendar-link {
         width: 30px;
         height: 30px;
+        font-size: 1.25rem;
       }
-      .wrap {
-        padding: 0.5rem 0.55rem 0.75rem;
+      .lavache-ad-row img {
+        max-height: 95px;
       }
-      .dash-row {
-        grid-template-columns: minmax(0, 1fr) auto auto;
-        padding: 0.48rem 0.6rem;
-        gap: 0.4rem;
-      }
-      .act-secondary { display: none; }
     }
   </style>
 </head>
 <body>
-
   <div id="splash">
     <img src="vache.png" alt="LaVache" class="splash-logo">
   </div>
@@ -687,219 +547,139 @@ $shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' :
 
       <div class="nav-live-info" id="navLiveInfo">
         <span class="nav-live-sub">Today's Hotels &amp; Rooms</span>
-        <span class="nav-live-date" id="navDateLine">Jeudi 3 décembre | 23:39:00</span>
+        <span class="nav-live-date" id="navDateLine">Vendredi 4 décembre | 00:34:00</span>
       </div>
 
       <div class="lavache-nav-right">
         <div class="case-search" id="lavacheCaseSearch">
           <span class="search-loupe"><i class="bi bi-search"></i></span>
           <input type="search" id="searchInput" class="filter-search"
-                 placeholder="Ville, CP, hôtel, chambre…" autocomplete="off">
-          <button type="button" class="search-play" id="searchPlay" title="Valider">
+                 placeholder="Hôtel, ville, CP…" autocomplete="off">
+          <button type="button" class="search-play" id="searchPlay" title="Rechercher">
             <i class="bi bi-play-fill"></i>
           </button>
         </div>
 
-        <div class="toolbar-menu-wrap" id="toolbarMenuWrap">
-          <button type="button" class="toolbar-toggler" id="toolbarMenuToggle"
-                  aria-label="Ouvrir le menu" aria-expanded="false" aria-controls="toolbarMenuPanel">
-            <i class="bi bi-list"></i>
-          </button>
-
-          <div class="toolbar-menu-panel" id="toolbarMenuPanel" role="menu">
-            <a href="utilisateur.php" class="toolbar-menu-link" role="menuitem">Offres du jour</a>
-            <a href="hotelier.php" class="toolbar-menu-link" role="menuitem">Espace Hôtelier</a>
-            <a href="mes-reservations.php" class="toolbar-menu-link" role="menuitem">Réservations</a>
-
-            <button type="button" class="toolbar-menu-item" id="adminSubmenuToggle"
-                    aria-expanded="false" aria-controls="adminSubmenu">
-              <span>Admin</span>
-              <i class="bi bi-chevron-down ms-1" style="font-size: 0.72rem;"></i>
-            </button>
-            <div class="toolbar-submenu" id="adminSubmenu">
-              <a href="admin.php" class="toolbar-submenu-link" role="menuitem">Tableau de bord</a>
-              <a href="hotels.php" class="toolbar-submenu-link" role="menuitem">Hôtels</a>
-              <a href="ajouter-hotel.php" class="toolbar-submenu-link" role="menuitem">Ajouter un hôtel</a>
-              <a href="admin-publier-offre.php" class="toolbar-submenu-link" role="menuitem">Publier une offre</a>
-              <a href="admin_commissions.php" class="toolbar-submenu-link" role="menuitem">Commissions</a>
-            </div>
-
-            <div class="toolbar-menu-divider"></div>
-
-            <?php if ($isLoggedIn): ?>
-              <div class="toolbar-menu-account">
-                <i class="bi bi-person-circle"></i>
-                <span><?= htmlspecialchars($userLabel, ENT_QUOTES, 'UTF-8') ?></span>
-              </div>
-              <a href="logout.php" class="toolbar-menu-link" role="menuitem">Déconnexion</a>
-            <?php else: ?>
-              <a href="login.php" class="toolbar-menu-link" role="menuitem">Connexion</a>
-            <?php endif; ?>
-          </div>
-        </div>
+        <a href="plus-hotels-rooms.php" class="nav-calendar-link"
+           title="Autres Dates et Hôtels" aria-label="Autres Dates et Hôtels">
+          <i class="bi bi-calendar-date-fill"></i>
+        </a>
       </div>
     </div>
   </nav>
 
-  <div class="wrap">
-    <!-- Liste des offres (les pubs sont injectées dynamiquement tous les 5 hôtels visibles) -->
-    <div id="offersList">
-      <?php if (empty($offres)): ?>
-        <div class="empty">Aucune offre disponible pour le moment.</div>
-      <?php else: ?>
-        <?php foreach ($offres as $index => $o): ?>
-          <?php
-            $nom     = (string) ($o['nom'] ?? '');
-            $etoiles = max(0, min(5, (int) ($o['etoiles'] ?? 0)));
-            $adr     = trim((string) ($o['adresse'] ?? ''));
-            $cp      = trim((string) ($o['code_postal'] ?? ''));
-            $ville   = trim((string) ($o['ville'] ?? ''));
-            $type    = (string) ($o['type_chambre'] ?? '');
-            $prix    = (float) ($o['prix'] ?? 0);
-            $tel     = preg_replace('/[^0-9+]/', '', (string) ($o['telephone'] ?? ''));
-            $email   = trim((string) ($o['email'] ?? ''));
-            $url     = trim((string) ($o['url'] ?? ''));
+  <div class="page-wrap" id="lavacheMainContent">
+    <?php if ($flashMessage !== null): ?>
+      <div class="alert alert-<?= htmlspecialchars($flashType, ENT_QUOTES, 'UTF-8') ?> alert-dismissible fade show py-2 small" role="alert">
+        <?= $flashMessage ?>
+        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Fermer"></button>
+      </div>
+    <?php endif; ?>
 
-            $addrLine = $adr;
-            if ($cp !== '' || $ville !== '') {
-                $addrLine .= ($addrLine !== '' ? ', ' : '') . trim($cp . ' ' . $ville);
-            }
-
-            $codePromo = 'LAVACHE-' . strtoupper(substr(md5((string) ($o['id'] ?? $index)), 0, 6));
-            $shareText = "Offre LaVache : {$nom} — {$type} à " . number_format($prix, 2, ',', ' ') . " €";
-            $shareUrl  = $shareBase . '?offre=' . urlencode((string) ($o['id'] ?? $index));
-            $waLink    = 'https://wa.me/?text=' . urlencode($shareText . ' ' . $shareUrl);
-            $telLink   = $tel !== '' ? 'tel:' . $tel : '';
-            $mailLink  = $email !== '' ? 'mailto:' . $email . '?subject=' . rawurlencode("Demande de réservation - {$nom}") : '';
-            $searchBlob = mb_strtolower(trim($nom . ' ' . $adr . ' ' . $cp . ' ' . $ville . ' ' . $type), 'UTF-8');
-          ?>
-          <div class="dash-row" data-search="<?= htmlspecialchars($searchBlob, ENT_QUOTES, 'UTF-8') ?>">
-            <div class="col-left">
-              <div class="hotel-info">
-                <div class="hotel-line-1">
-                  <span class="hotel"><?= htmlspecialchars($nom, ENT_QUOTES, 'UTF-8') ?></span>
-                  <?php if ($etoiles > 0): ?>
-                    <span class="stars"><?= str_repeat('★', $etoiles) ?></span>
-                  <?php endif; ?>
-                </div>
-                <div class="addr"><?= htmlspecialchars($addrLine, ENT_QUOTES, 'UTF-8') ?></div>
-              </div>
+    <?php if (empty($hotels)): ?>
+      <div class="alert alert-info">Aucun hôtel disponible pour le moment.</div>
+    <?php else: ?>
+      <?php foreach ($hotels as $h): ?>
+        <?php
+          $hid     = (int) $h['id'];
+          $nom     = (string) $h['nom'];
+          $etoiles = max(0, min(5, (int) ($h['etoiles'] ?? 0)));
+          $addr    = trim(
+              ($h['adresse'] ?? '') .
+              ((!empty($h['code_postal']) || !empty($h['ville'])) ? ', ' : '') .
+              ($h['code_postal'] ?? '') . ' ' . ($h['ville'] ?? '')
+          );
+          $searchBlob = mb_strtolower(trim($nom . ' ' . ($h['adresse'] ?? '') . ' ' . ($h['code_postal'] ?? '') . ' ' . ($h['ville'] ?? '')), 'UTF-8');
+        ?>
+        <div class="hotel-row-card dash-row" data-search="<?= htmlspecialchars($searchBlob, ENT_QUOTES, 'UTF-8') ?>">
+          <div class="hotel-info">
+            <div class="hotel-line-1">
+              <span class="hotel-name"><?= htmlspecialchars($nom, ENT_QUOTES, 'UTF-8') ?></span><?php if ($etoiles > 0): ?><span class="hotel-stars"><?= str_repeat('★', $etoiles) ?></span><?php endif; ?>
             </div>
-
-            <div class="col-mid">
-              <div class="type"><?= htmlspecialchars($type, ENT_QUOTES, 'UTF-8') ?></div>
-              <div class="price"><?= number_format($prix, 0, ',', ' ') ?> €</div>
-            </div>
-
-            <div class="actions">
-              <button type="button"
-                      class="act act-book btn-open-booking"
-                      data-bs-toggle="modal"
-                      data-bs-target="#modalBooking"
-                      data-hotel="<?= htmlspecialchars($nom, ENT_QUOTES, 'UTF-8') ?>"
-                      data-etoiles="<?= $etoiles ?>"
-                      data-addr="<?= htmlspecialchars($addrLine, ENT_QUOTES, 'UTF-8') ?>"
-                      data-type="<?= htmlspecialchars($type, ENT_QUOTES, 'UTF-8') ?>"
-                      data-price="<?= htmlspecialchars(number_format($prix, 2, ',', ' ') . ' €', ENT_QUOTES, 'UTF-8') ?>"
-                      data-code="<?= htmlspecialchars($codePromo, ENT_QUOTES, 'UTF-8') ?>"
-                      data-url="<?= htmlspecialchars($url, ENT_QUOTES, 'UTF-8') ?>"
-                      data-share="<?= htmlspecialchars($waLink, ENT_QUOTES, 'UTF-8') ?>"
-                      data-tel="<?= htmlspecialchars($telLink, ENT_QUOTES, 'UTF-8') ?>"
-                      data-mail="<?= htmlspecialchars($mailLink, ENT_QUOTES, 'UTF-8') ?>">
-                réserver
-              </button>
-
-              <button type="button"
-                      class="act act-eye btn-open-booking"
-                      title="Détails"
-                      data-bs-toggle="modal"
-                      data-bs-target="#modalBooking"
-                      data-hotel="<?= htmlspecialchars($nom, ENT_QUOTES, 'UTF-8') ?>"
-                      data-etoiles="<?= $etoiles ?>"
-                      data-addr="<?= htmlspecialchars($addrLine, ENT_QUOTES, 'UTF-8') ?>"
-                      data-type="<?= htmlspecialchars($type, ENT_QUOTES, 'UTF-8') ?>"
-                      data-price="<?= htmlspecialchars(number_format($prix, 2, ',', ' ') . ' €', ENT_QUOTES, 'UTF-8') ?>"
-                      data-code="<?= htmlspecialchars($codePromo, ENT_QUOTES, 'UTF-8') ?>"
-                      data-url="<?= htmlspecialchars($url, ENT_QUOTES, 'UTF-8') ?>"
-                      data-share="<?= htmlspecialchars($waLink, ENT_QUOTES, 'UTF-8') ?>"
-                      data-tel="<?= htmlspecialchars($telLink, ENT_QUOTES, 'UTF-8') ?>"
-                      data-mail="<?= htmlspecialchars($mailLink, ENT_QUOTES, 'UTF-8') ?>">
-                <i class="bi bi-eye"></i>
-              </button>
-
-              <a href="<?= htmlspecialchars($waLink, ENT_QUOTES, 'UTF-8') ?>"
-                 target="_blank" rel="noopener"
-                 class="act act-secondary" title="Partager">
-                <i class="bi bi-share"></i>
-              </a>
-
-              <a href="<?= $telLink !== '' ? htmlspecialchars($telLink, ENT_QUOTES, 'UTF-8') : '#' ?>"
-                 class="act act-secondary <?= $telLink === '' ? 'is-off' : '' ?>"
-                 title="Appeler">
-                <i class="bi bi-telephone"></i>
-              </a>
-
-              <a href="<?= $mailLink !== '' ? htmlspecialchars($mailLink, ENT_QUOTES, 'UTF-8') : '#' ?>"
-                 class="act act-secondary <?= $mailLink === '' ? 'is-off' : '' ?>"
-                 title="Envoyer un e-mail">
-                <i class="bi bi-envelope"></i>
-              </a>
-            </div>
+            <div class="hotel-line-2"><?= htmlspecialchars($addr, ENT_QUOTES, 'UTF-8') ?></div>
           </div>
-        <?php endforeach; ?>
-        <div id="noSearchResults" class="empty d-none">Aucune offre ne correspond à votre recherche.</div>
-      <?php endif; ?>
-    </div>
+
+          <button
+            type="button"
+            class="btn btn-publier-offre btn-open-offre-modal"
+            data-bs-toggle="modal"
+            data-bs-target="#modalPublierOffre"
+            data-hotel-id="<?= $hid ?>"
+            data-hotel-nom="<?= htmlspecialchars($nom, ENT_QUOTES, 'UTF-8') ?>"
+            data-hotel-etoiles="<?= $etoiles ?>"
+            data-hotel-adresse="<?= htmlspecialchars($addr, ENT_QUOTES, 'UTF-8') ?>"
+          >publier une offre</button>
+        </div>
+      <?php endforeach; ?>
+      <div id="noSearchResults" class="bg-white rounded-3 p-4 text-center text-muted shadow-sm d-none">
+        Aucun hôtel ne correspond à votre recherche.
+      </div>
+    <?php endif; ?>
   </div>
 
-  <!-- Modale compacte avec date centrée et icônes Share, Call, Mail -->
-  <div class="modal fade modal-compact" id="modalBooking" tabindex="-1" aria-hidden="true">
+  <!-- Modale de publication d'offre -->
+  <div class="modal fade" id="modalPublierOffre" tabindex="-1" aria-labelledby="modalPublierOffreLabel" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
-      <div class="modal-content">
-        <div class="modal-header border-0">
-          <span class="modal-date" id="mDate">— | 00:00:00</span>
+      <form method="post" class="modal-content">
+        <div class="modal-header align-items-start">
+          <div>
+            <h5 class="modal-title mb-0" id="modalPublierOffreLabel">
+              <span id="offreHotelNom" class="text-danger" style="text-transform: lowercase; font-variant: small-caps;"></span>
+              <span id="offreHotelEtoiles" class="ms-1" style="color: #f59f00; font-size: 0.95rem;"></span>
+            </h5>
+            <div id="offreHotelAdresse" class="modal-hotel-address"></div>
+          </div>
           <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fermer"></button>
         </div>
         <div class="modal-body">
-          <div class="modal-hotel-line">
-            <span class="modal-hotel" id="mHotel"></span>
-            <span class="stars" id="mStars"></span>
-          </div>
-          <div class="modal-addr" id="mAddr"></div>
-          <div class="modal-room-price">
-            <span id="mType"></span>
-            <span class="modal-price" id="mPrice"></span>
+          <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($_SESSION['csrf_token'], ENT_QUOTES, 'UTF-8') ?>">
+          <input type="hidden" name="action" value="publier_offre">
+          <input type="hidden" name="hotel_id" id="offreHotelId" value="">
+
+          <div class="mb-3">
+            <label for="type_chambre" class="form-label fw-semibold">Type de chambre *</label>
+            <select name="type_chambre" id="type_chambre" class="form-select" required>
+              <option value="">Choisir un type de chambre...</option>
+              <?php foreach ($typesChambreAutorises as $typeOpt): ?>
+                <option value="<?= htmlspecialchars($typeOpt, ENT_QUOTES, 'UTF-8') ?>">
+                  <?= htmlspecialchars($typeOpt, ENT_QUOTES, 'UTF-8') ?>
+                </option>
+              <?php endforeach; ?>
+            </select>
           </div>
 
-          <div class="modal-actions">
-            <a id="mDirectLink" href="#" target="_blank" rel="noopener" class="btn btn-sm btn-success w-100 fw-semibold">
-              Réserver en direct
-            </a>
-
-            <div class="modal-contact-icons">
-              <a id="mShareLink" href="#" target="_blank" rel="noopener" class="modal-icon-btn" title="Partager l'offre">
-                <i class="bi bi-share"></i>
-              </a>
-              <a id="mCallLink" href="#" class="modal-icon-btn" title="Appeler l'hôtel">
-                <i class="bi bi-telephone"></i>
-              </a>
-              <a id="mMailLink" href="#" class="modal-icon-btn" title="Envoyer un e-mail">
-                <i class="bi bi-envelope"></i>
-              </a>
+          <div class="row g-2">
+            <div class="col-sm-6">
+              <label for="prix" class="form-label fw-semibold">Tarif dernière minute (€) *</label>
+              <input type="number" step="0.01" min="1" name="prix" id="prix" class="form-control" placeholder="Ex. 85.00" required>
+            </div>
+            <div class="col-sm-6">
+              <label for="statut" class="form-label fw-semibold">Statut</label>
+              <select name="statut" id="statut" class="form-select">
+                <option value="active" selected>Active</option>
+                <option value="inactive">Inactive</option>
+              </select>
             </div>
           </div>
-
-          <div class="modal-code">Code promo : <strong id="mCode"></strong></div>
-          <div class="modal-direct">Tarif dernière minute valable aujourd'hui</div>
         </div>
-      </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Annuler</button>
+          <button type="submit" class="btn btn-success">Publier une offre</button>
+        </div>
+      </form>
     </div>
   </div>
 
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
   <script>
-    // Formatage de la date française : "Mercredi 2 décembre | 23:48:09"
-    function getFormattedFrenchDateTime() {
+    function syncLavacheNavHeight() {
+      const nav = document.getElementById('lavacheMainNavbar');
+      if (nav) {
+        document.documentElement.style.setProperty('--nav-height', nav.offsetHeight + 'px');
+      }
+    }
+
+    function updateLavacheClock() {
       const now = new Date();
       const dateStr = now.toLocaleDateString('fr-FR', {
         weekday: 'long',
@@ -907,24 +687,9 @@ $shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' :
         month: 'long'
       });
       const timeStr = now.toLocaleTimeString('fr-FR', { hour12: false });
-      return dateStr.charAt(0).toUpperCase() + dateStr.slice(1) + ' | ' + timeStr;
-    }
-
-    function syncNavHeight() {
-      const nav = document.getElementById('lavacheMainNavbar') || document.querySelector('.navbar');
-      if (!nav) return;
-      document.documentElement.style.setProperty('--nav-height', nav.offsetHeight + 'px');
-    }
-
-    function updateClocks() {
-      const formatted = getFormattedFrenchDateTime();
-      const navDateEl = document.getElementById('navDateLine');
-      if (navDateEl) navDateEl.textContent = formatted;
-
-      const modalEl = document.getElementById('modalBooking');
-      const mDateEl = document.getElementById('mDate');
-      if (modalEl && modalEl.classList.contains('show') && mDateEl) {
-        mDateEl.textContent = formatted;
+      const el = document.getElementById('navDateLine');
+      if (el) {
+        el.textContent = dateStr.charAt(0).toUpperCase() + dateStr.slice(1) + ' | ' + timeStr;
       }
     }
 
@@ -933,16 +698,14 @@ $shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' :
       const searchBox = document.getElementById('lavacheCaseSearch');
       if (searchBox) {
         searchBox.classList.add('is-partial-overlay');
-        syncNavHeight();
+        syncLavacheNavHeight();
       }
     }
 
-    syncNavHeight();
-    updateClocks();
-    setInterval(updateClocks, 1000);
-    window.addEventListener('resize', syncNavHeight);
-
-    // Splash + audio + activation du chevauchement partiel après 2 secondes
+    syncLavacheNavHeight();
+    updateLavacheClock();
+    setInterval(updateLavacheClock, 1000);
+    window.addEventListener('resize', syncLavacheNavHeight);
     window.addEventListener('load', function () {
       const splash = document.getElementById('splash');
       const audio = document.getElementById('vacheAudio');
@@ -950,67 +713,48 @@ $shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' :
         audio.play().catch(function () {});
       }
       setTimeout(function () {
-        if (splash) splash.classList.add('hide');
-      }, 1500);
+        splash?.classList.add('hide');
+      }, 1600);
       setTimeout(enablePartialSearchOverlay, 2000);
     });
 
-    // Menu flottant + sous-menu Admin
-    const menuToggle = document.getElementById('toolbarMenuToggle');
-    const menuPanel = document.getElementById('toolbarMenuPanel');
-    const adminToggle = document.getElementById('adminSubmenuToggle');
-    const adminSubmenu = document.getElementById('adminSubmenu');
-
-    menuToggle?.addEventListener('click', function (e) {
-      e.stopPropagation();
-      const isOpen = menuPanel.classList.toggle('is-open');
-      menuToggle.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
-    });
-
-    adminToggle?.addEventListener('click', function (e) {
-      e.stopPropagation();
-      const isOpen = adminSubmenu.classList.toggle('is-open');
-      adminToggle.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
-    });
-
-    document.addEventListener('click', function (e) {
-      if (!document.getElementById('toolbarMenuWrap')?.contains(e.target)) {
-        menuPanel?.classList.remove('is-open');
-        menuToggle?.setAttribute('aria-expanded', 'false');
-      }
-    });
-
-    // Injection dynamique des publicités : 5 hôtels visibles -> 1 pub -> 5 hôtels visibles -> 1 pub...
-    function refreshAdsLayout() {
-      const list = document.getElementById('offersList');
-      if (!list) return;
-
-      list.querySelectorAll('.ad-row').forEach(ad => ad.remove());
-
-      const visibleRows = Array.from(list.querySelectorAll('.dash-row:not(.is-hidden)'));
-      const emptyMsg = document.getElementById('noSearchResults');
-      if (emptyMsg) {
-        emptyMsg.classList.toggle('d-none', visibleRows.length > 0);
-      }
-
-      visibleRows.forEach((row, idx) => {
-        const position = idx + 1;
-        if (position % 5 === 0 && position < visibleRows.length) {
-          const adDiv = document.createElement('div');
-          adDiv.className = 'ad-row';
-          adDiv.innerHTML = `
-            <div class="ad-container">
-              <span class="ad-badge">Publicité</span>
-              <img src="pub.jpg" alt="Publicité" class="ad-image">
-            </div>
-          `;
-          row.insertAdjacentElement('afterend', adDiv);
-        }
+    document.querySelectorAll('.btn-open-offre-modal').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        const nbEtoiles = parseInt(btn.getAttribute('data-hotel-etoiles') || '0', 10);
+        const adresse = btn.getAttribute('data-hotel-adresse') || '';
+        document.getElementById('offreHotelId').value = btn.getAttribute('data-hotel-id') || '';
+        document.getElementById('offreHotelNom').textContent = btn.getAttribute('data-hotel-nom') || '';
+        document.getElementById('offreHotelEtoiles').textContent = nbEtoiles > 0 ? '★'.repeat(nbEtoiles) : '';
+        document.getElementById('offreHotelAdresse').textContent = adresse !== '' ? adresse : 'Adresse non renseignée';
+        document.getElementById('type_chambre').selectedIndex = 0;
+        document.getElementById('type_chambre').focus();
       });
+    });
+
+    function createAdRow() {
+      const adRow = document.createElement('div');
+      adRow.className = 'lavache-ad-row';
+      const img = document.createElement('img');
+      img.src = 'pub.jpg';
+      img.alt = 'Publicité';
+      adRow.appendChild(img);
+      return adRow;
     }
 
-    // Recherche souple (accents/casse/pluriels) : familial -> Familiale
-    function normalizeSearch(str) {
+    // Alternance stricte : 5 hôtels visibles -> pub.jpg -> 5 hôtels visibles, uniquement s'il reste >= 1 résultat en dessous
+    function refreshAdsLayout() {
+      document.querySelectorAll('.lavache-ad-row').forEach(ad => ad.remove());
+
+      const visibleRows = Array.from(document.querySelectorAll('#lavacheMainContent .dash-row')).filter(
+        row => !row.classList.contains('is-hidden')
+      );
+
+      for (let i = 4; i < visibleRows.length - 1; i += 5) {
+        visibleRows[i].insertAdjacentElement('afterend', createAdRow());
+      }
+    }
+
+    function normalize(str) {
       return (str || '')
         .toLowerCase()
         .normalize('NFD')
@@ -1021,87 +765,36 @@ $shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' :
     }
 
     function applySearch() {
-      const q = normalizeSearch(document.getElementById('searchInput')?.value || '');
+      const q = normalize(document.getElementById('searchInput')?.value || '');
       const terms = q ? q.split(' ').filter(Boolean) : [];
-      document.querySelectorAll('.dash-row').forEach(row => {
-        const hay = normalizeSearch(row.dataset.search || '');
+      const cards = Array.from(document.querySelectorAll('#lavacheMainContent .dash-row'));
+      let visibleCount = 0;
+
+      cards.forEach(card => {
+        const hay = normalize(card.dataset.search || '');
         const ok = terms.length === 0 || terms.every(part => hay.includes(part));
-        row.classList.toggle('is-hidden', !ok);
+        card.classList.toggle('is-hidden', !ok);
+        if (ok) visibleCount += 1;
       });
+
+      const emptyEl = document.getElementById('noSearchResults');
+      if (emptyEl) {
+        emptyEl.classList.toggle('d-none', !(cards.length > 0 && visibleCount === 0));
+      }
+
       refreshAdsLayout();
     }
 
-    refreshAdsLayout();
-
-    const searchInput = document.getElementById('searchInput');
-    const searchPlay = document.getElementById('searchPlay');
-
-    searchInput?.addEventListener('input', applySearch);
-    searchInput?.addEventListener('search', applySearch);
-    searchInput?.addEventListener('keydown', function (e) {
+    document.getElementById('searchPlay')?.addEventListener('click', applySearch);
+    document.getElementById('searchInput')?.addEventListener('input', applySearch);
+    document.getElementById('searchInput')?.addEventListener('keydown', function (e) {
       if (e.key === 'Enter') {
         e.preventDefault();
         applySearch();
       }
     });
-    searchPlay?.addEventListener('click', function (e) {
-      e.preventDefault();
-      applySearch();
-      searchInput?.focus();
-    });
 
-    // Modale de réservation / détails
-    document.querySelectorAll('.btn-open-booking').forEach(btn => {
-      btn.addEventListener('click', function () {
-        const hotel = this.dataset.hotel || '';
-        const etoiles = parseInt(this.dataset.etoiles || '0', 10);
-        const addr = this.dataset.addr || '';
-        const type = this.dataset.type || '';
-        const price = this.dataset.price || '';
-        const code = this.dataset.code || '';
-        const url = this.dataset.url || '';
-        const share = this.dataset.share || '#';
-        const tel = this.dataset.tel || '';
-        const mail = this.dataset.mail || '';
-
-        document.getElementById('mDate').textContent = getFormattedFrenchDateTime();
-        document.getElementById('mHotel').textContent = hotel;
-        document.getElementById('mStars').textContent = etoiles > 0 ? '★'.repeat(etoiles) : '';
-        document.getElementById('mAddr').textContent = addr;
-        document.getElementById('mType').textContent = type;
-        document.getElementById('mPrice').textContent = price;
-        document.getElementById('mCode').textContent = code;
-
-        const directLink = document.getElementById('mDirectLink');
-        if (url) {
-          directLink.href = url;
-          directLink.classList.remove('disabled');
-        } else {
-          directLink.href = '#';
-          directLink.classList.add('disabled');
-        }
-
-        document.getElementById('mShareLink').href = share;
-
-        const callLink = document.getElementById('mCallLink');
-        if (tel) {
-          callLink.href = tel;
-          callLink.classList.remove('is-off');
-        } else {
-          callLink.href = '#';
-          callLink.classList.add('is-off');
-        }
-
-        const mailLink = document.getElementById('mMailLink');
-        if (mail) {
-          mailLink.href = mail;
-          mailLink.classList.remove('is-off');
-        } else {
-          mailLink.href = '#';
-          mailLink.classList.add('is-off');
-        }
-      });
-    });
+    refreshAdsLayout();
   </script>
 </body>
 </html>

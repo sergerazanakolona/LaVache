@@ -60,6 +60,22 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'publi
         $prixRaw     = str_replace(',', '.', trim((string) ($_POST['prix'] ?? '0')));
         $prix        = (float) $prixRaw;
         $statut      = ($_POST['statut'] ?? 'active') === 'inactive' ? 'inactive' : 'active';
+        $urlOffreRaw = trim((string) ($_POST['url_offre'] ?? ''));
+
+        $urlOffreValide = null;
+        $urlOffreInvalide = false;
+        if ($urlOffreRaw !== '') {
+            if (filter_var($urlOffreRaw, FILTER_VALIDATE_URL)) {
+                $scheme = strtolower((string) parse_url($urlOffreRaw, PHP_URL_SCHEME));
+                if (in_array($scheme, ['http', 'https'], true)) {
+                    $urlOffreValide = $urlOffreRaw;
+                } else {
+                    $urlOffreInvalide = true;
+                }
+            } else {
+                $urlOffreInvalide = true;
+            }
+        }
 
         $stmtHotel = $pdo->prepare("SELECT id, nom FROM hotels WHERE id = :id LIMIT 1");
         $stmtHotel->execute([':id' => $hotelId]);
@@ -71,6 +87,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'publi
         } elseif (!in_array($typeChambre, $typesChambreAutorises, true) || $prix <= 0) {
             $flashMessage = "Veuillez sélectionner un type de chambre valide et saisir un tarif supérieur à 0 €.";
             $flashType = 'warning';
+        } elseif ($urlOffreInvalide) {
+            $flashMessage = "Le lien vers l'offre doit être une URL valide commençant par http:// ou https://.";
+            $flashType = 'warning';
         } else {
             $fields = ['hotel_id', 'type_chambre', 'prix', 'statut'];
             $placeholders = [':hotel_id', ':type_chambre', ':prix', ':statut'];
@@ -80,6 +99,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'publi
                 ':prix'         => $prix,
                 ':statut'       => $statut,
             ];
+
+            if (!empty($offreColumns['url_offre'])) {
+                $fields[] = 'url_offre';
+                $placeholders[] = ':url_offre';
+                $params[':url_offre'] = $urlOffreValide;
+            }
 
             if (!empty($offreColumns['created_at'])) {
                 $fields[] = 'created_at';
@@ -596,6 +621,11 @@ $preselectedHotelId = isset($_GET['hotel_id']) ? (int) $_GET['hotel_id'] : 0;
       font-size: 0.82rem;
       padding: 0.32rem 0.5rem;
     }
+    #url_offre::placeholder {
+      color: #1e3a8a;
+      opacity: 1;
+      font-weight: 500;
+    }
     #modalPublierOffre .modal-footer {
       padding: 0.45rem 0.85rem 0.65rem;
       gap: 0.4rem;
@@ -803,6 +833,17 @@ $preselectedHotelId = isset($_GET['hotel_id']) ? (int) $_GET['hotel_id'] : 0;
               </select>
             </div>
           </div>
+
+          <div class="mt-2">
+            <label for="url_offre" class="form-label fw-semibold">Lien vers l'offre</label>
+            <input
+              type="url"
+              name="url_offre"
+              id="url_offre"
+              class="form-control"
+              placeholder="Coller ici le lien vers la page de votre offre"
+            >
+          </div>
         </div>
         <div class="modal-footer justify-content-center">
           <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Annuler</button>
@@ -888,6 +929,7 @@ $preselectedHotelId = isset($_GET['hotel_id']) ? (int) $_GET['hotel_id'] : 0;
       document.getElementById('offreHotelEtoiles').textContent = nbEtoiles > 0 ? '★'.repeat(nbEtoiles) : '';
       document.getElementById('offreHotelAdresse').textContent = adresse !== '' ? adresse : 'Adresse non renseignée';
       document.getElementById('type_chambre').selectedIndex = 0;
+      document.getElementById('url_offre').value = '';
       if (bsModal) bsModal.show();
       setTimeout(() => document.getElementById('type_chambre').focus(), 200);
     }

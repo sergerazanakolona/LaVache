@@ -4,9 +4,13 @@
 // Splash vache.png + vache.mp3
 // Recherche souple : familial → Familiale
 // Rythme dynamique : 5 hôtels visibles -> 1 pub
+// Redirection directe vers url_offre sans affichage dans la modale
 // =============================================
 
-session_start();
+if (session_status() === PHP_SESSION_NONE) {
+    session_start();
+}
+
 $isLoggedIn = !empty($_SESSION['user_id']);
 $userRole = strtolower((string) ($_SESSION['user_role'] ?? $_SESSION['role'] ?? ''));
 $isAdmin = ($userRole === 'admin');
@@ -14,7 +18,57 @@ $userLabel = trim((string) ($_SESSION['user_name'] ?? $_SESSION['username'] ?? $
 if ($userLabel === '' && $isLoggedIn) {
     $userLabel = $isAdmin ? 'Admin' : 'Compte';
 }
+
 require_once 'config.php';
+
+if (empty($_SESSION['csrf_token'])) {
+    $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
+}
+
+$hasUrlOffre = false;
+try {
+    $colCheck = $pdo->query("SHOW COLUMNS FROM offres LIKE 'url_offre'")->fetch();
+    $hasUrlOffre = !empty($colCheck);
+} catch (Throwable $e) {
+    $hasUrlOffre = false;
+}
+
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'reserver_direct') {
+    $token   = $_POST['csrf_token'] ?? '';
+    $offreId = isset($_POST['offre_id']) ? (int) $_POST['offre_id'] : 0;
+
+    if (!hash_equals($_SESSION['csrf_token'], $token) || $offreId <= 0) {
+        header('Location: utilisateur.php', true, 302);
+        exit;
+    }
+
+    $selectUrl = $hasUrlOffre ? "o.url_offre, h.url AS hotel_url" : "NULL AS url_offre, h.url AS hotel_url";
+    $stmtRedir = $pdo->prepare("
+        SELECT {$selectUrl}
+        FROM offres o
+        JOIN hotels h ON o.hotel_id = h.id
+        WHERE o.id = :id AND o.statut = 'active'
+        LIMIT 1
+    ");
+    $stmtRedir->execute([':id' => $offreId]);
+    $rowOffre = $stmtRedir->fetch();
+
+    if ($rowOffre) {
+        $cible = trim((string) ($rowOffre['url_offre'] ?? ''));
+        if ($cible === '') {
+            $cible = trim((string) ($rowOffre['hotel_url'] ?? ''));
+        }
+
+        $scheme = strtolower((string) parse_url($cible, PHP_URL_SCHEME));
+        if ($cible !== '' && filter_var($cible, FILTER_VALIDATE_URL) && in_array($scheme, ['http', 'https'], true)) {
+            header('Location: ' . $cible, true, 302);
+            exit;
+        }
+    }
+
+    header('Location: utilisateur.php', true, 302);
+    exit;
+}
 
 $sql = "SELECT o.*, h.nom, h.etoiles, h.adresse, h.code_postal, h.ville,
                h.telephone, h.email, h.logo, h.url
@@ -749,6 +803,7 @@ $shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' :
       <?php else: ?>
         <?php foreach ($offres as $index => $o): ?>
           <?php
+            $offreId = (int) ($o['id'] ?? 0);
             $nom     = (string) ($o['nom'] ?? '');
             $etoiles = max(0, min(5, (int) ($o['etoiles'] ?? 0)));
             $adr     = trim((string) ($o['adresse'] ?? ''));
@@ -758,7 +813,6 @@ $shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' :
             $prix    = (float) ($o['prix'] ?? 0);
             $tel     = preg_replace('/[^0-9+]/', '', (string) ($o['telephone'] ?? ''));
             $email   = trim((string) ($o['email'] ?? ''));
-            $url     = trim((string) ($o['url'] ?? ''));
 
             $addrLine = $adr;
             if ($cp !== '' || $ville !== '') {
@@ -796,13 +850,13 @@ $shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' :
                       class="act act-book btn-open-booking"
                       data-bs-toggle="modal"
                       data-bs-target="#modalBooking"
+                      data-offre-id="<?= $offreId ?>"
                       data-hotel="<?= htmlspecialchars($nom, ENT_QUOTES, 'UTF-8') ?>"
                       data-etoiles="<?= $etoiles ?>"
                       data-addr="<?= htmlspecialchars($addrLine, ENT_QUOTES, 'UTF-8') ?>"
                       data-type="<?= htmlspecialchars($type, ENT_QUOTES, 'UTF-8') ?>"
                       data-price="<?= htmlspecialchars(number_format($prix, 2, ',', ' ') . ' €', ENT_QUOTES, 'UTF-8') ?>"
                       data-code="<?= htmlspecialchars($codePromo, ENT_QUOTES, 'UTF-8') ?>"
-                      data-url="<?= htmlspecialchars($url, ENT_QUOTES, 'UTF-8') ?>"
                       data-share="<?= htmlspecialchars($waLink, ENT_QUOTES, 'UTF-8') ?>"
                       data-tel="<?= htmlspecialchars($telLink, ENT_QUOTES, 'UTF-8') ?>"
                       data-mail="<?= htmlspecialchars($mailLink, ENT_QUOTES, 'UTF-8') ?>">
@@ -814,13 +868,13 @@ $shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' :
                       title="Détails"
                       data-bs-toggle="modal"
                       data-bs-target="#modalBooking"
+                      data-offre-id="<?= $offreId ?>"
                       data-hotel="<?= htmlspecialchars($nom, ENT_QUOTES, 'UTF-8') ?>"
                       data-etoiles="<?= $etoiles ?>"
                       data-addr="<?= htmlspecialchars($addrLine, ENT_QUOTES, 'UTF-8') ?>"
                       data-type="<?= htmlspecialchars($type, ENT_QUOTES, 'UTF-8') ?>"
                       data-price="<?= htmlspecialchars(number_format($prix, 2, ',', ' ') . ' €', ENT_QUOTES, 'UTF-8') ?>"
                       data-code="<?= htmlspecialchars($codePromo, ENT_QUOTES, 'UTF-8') ?>"
-                      data-url="<?= htmlspecialchars($url, ENT_QUOTES, 'UTF-8') ?>"
                       data-share="<?= htmlspecialchars($waLink, ENT_QUOTES, 'UTF-8') ?>"
                       data-tel="<?= htmlspecialchars($telLink, ENT_QUOTES, 'UTF-8') ?>"
                       data-mail="<?= htmlspecialchars($mailLink, ENT_QUOTES, 'UTF-8') ?>">
@@ -872,9 +926,14 @@ $shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' :
           </div>
 
           <div class="modal-actions">
-            <a id="mDirectLink" href="#" target="_blank" rel="noopener" class="btn btn-sm btn-success w-100 fw-semibold">
-              Réserver en direct
-            </a>
+            <form method="post" action="utilisateur.php" target="_blank" class="w-100 m-0">
+              <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($_SESSION['csrf_token'], ENT_QUOTES, 'UTF-8') ?>">
+              <input type="hidden" name="action" value="reserver_direct">
+              <input type="hidden" name="offre_id" id="mOffreId" value="">
+              <button type="submit" id="mDirectBtn" class="btn btn-sm btn-success w-100 fw-semibold">
+                Réserver en direct
+              </button>
+            </form>
 
             <div class="modal-contact-icons">
               <a id="mShareLink" href="#" target="_blank" rel="noopener" class="modal-icon-btn" title="Partager l'offre">
@@ -980,7 +1039,41 @@ $shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' :
       }
     });
 
-    // Injection dynamique des publicités : 5 hôtels visibles -> 1 pub -> 5 hôtels visibles -> 1 pub...
+    // Remplissage de la modale sans exposer l'URL de redirection
+    document.querySelectorAll('.btn-open-booking').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        const etoiles = parseInt(btn.getAttribute('data-etoiles') || '0', 10);
+        const tel = btn.getAttribute('data-tel') || '';
+        const mail = btn.getAttribute('data-mail') || '';
+        const share = btn.getAttribute('data-share') || '#';
+
+        document.getElementById('mOffreId').value = btn.getAttribute('data-offre-id') || '';
+        document.getElementById('mDate').textContent = getFormattedFrenchDateTime();
+        document.getElementById('mHotel').textContent = btn.getAttribute('data-hotel') || '';
+        document.getElementById('mStars').textContent = etoiles > 0 ? '★'.repeat(etoiles) : '';
+        document.getElementById('mAddr').textContent = btn.getAttribute('data-addr') || '';
+        document.getElementById('mType').textContent = btn.getAttribute('data-type') || '';
+        document.getElementById('mPrice').textContent = btn.getAttribute('data-price') || '';
+        document.getElementById('mCode').textContent = btn.getAttribute('data-code') || '';
+
+        const shareEl = document.getElementById('mShareLink');
+        if (shareEl) shareEl.href = share;
+
+        const callEl = document.getElementById('mCallLink');
+        if (callEl) {
+          callEl.href = tel !== '' ? tel : '#';
+          callEl.classList.toggle('is-off', tel === '');
+        }
+
+        const mailEl = document.getElementById('mMailLink');
+        if (mailEl) {
+          mailEl.href = mail !== '' ? mail : '#';
+          mailEl.classList.toggle('is-off', mail === '');
+        }
+      });
+    });
+
+    // Alternance stricte : 5 hôtels visibles -> 1 pub -> 5 hôtels visibles -> 1 pub...
     function refreshAdsLayout() {
       const list = document.getElementById('offersList');
       if (!list) return;
@@ -1009,8 +1102,7 @@ $shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' :
       });
     }
 
-    // Recherche souple (accents/casse/pluriels) : familial -> Familiale
-    function normalizeSearch(str) {
+    function normalize(str) {
       return (str || '')
         .toLowerCase()
         .normalize('NFD')
@@ -1021,11 +1113,10 @@ $shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' :
     }
 
     function applySearch() {
-      const q = normalizeSearch(document.getElementById('searchInput')?.value || '');
-      const terms = q ? q.split(' ').filter(Boolean) : [];
+      const q = normalize(document.getElementById('searchInput')?.value || '');
       document.querySelectorAll('.dash-row').forEach(row => {
-        const hay = normalizeSearch(row.dataset.search || '');
-        const ok = terms.length === 0 || terms.every(part => hay.includes(part));
+        const hay = normalize(row.dataset.search || '');
+        const ok = !q || q.split(' ').filter(Boolean).every(part => hay.includes(part));
         row.classList.toggle('is-hidden', !ok);
       });
       refreshAdsLayout();
@@ -1033,74 +1124,13 @@ $shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' :
 
     refreshAdsLayout();
 
-    const searchInput = document.getElementById('searchInput');
-    const searchPlay = document.getElementById('searchPlay');
-
-    searchInput?.addEventListener('input', applySearch);
-    searchInput?.addEventListener('search', applySearch);
-    searchInput?.addEventListener('keydown', function (e) {
+    document.getElementById('searchPlay')?.addEventListener('click', applySearch);
+    document.getElementById('searchInput')?.addEventListener('input', applySearch);
+    document.getElementById('searchInput')?.addEventListener('keydown', function (e) {
       if (e.key === 'Enter') {
         e.preventDefault();
         applySearch();
       }
-    });
-    searchPlay?.addEventListener('click', function (e) {
-      e.preventDefault();
-      applySearch();
-      searchInput?.focus();
-    });
-
-    // Modale de réservation / détails
-    document.querySelectorAll('.btn-open-booking').forEach(btn => {
-      btn.addEventListener('click', function () {
-        const hotel = this.dataset.hotel || '';
-        const etoiles = parseInt(this.dataset.etoiles || '0', 10);
-        const addr = this.dataset.addr || '';
-        const type = this.dataset.type || '';
-        const price = this.dataset.price || '';
-        const code = this.dataset.code || '';
-        const url = this.dataset.url || '';
-        const share = this.dataset.share || '#';
-        const tel = this.dataset.tel || '';
-        const mail = this.dataset.mail || '';
-
-        document.getElementById('mDate').textContent = getFormattedFrenchDateTime();
-        document.getElementById('mHotel').textContent = hotel;
-        document.getElementById('mStars').textContent = etoiles > 0 ? '★'.repeat(etoiles) : '';
-        document.getElementById('mAddr').textContent = addr;
-        document.getElementById('mType').textContent = type;
-        document.getElementById('mPrice').textContent = price;
-        document.getElementById('mCode').textContent = code;
-
-        const directLink = document.getElementById('mDirectLink');
-        if (url) {
-          directLink.href = url;
-          directLink.classList.remove('disabled');
-        } else {
-          directLink.href = '#';
-          directLink.classList.add('disabled');
-        }
-
-        document.getElementById('mShareLink').href = share;
-
-        const callLink = document.getElementById('mCallLink');
-        if (tel) {
-          callLink.href = tel;
-          callLink.classList.remove('is-off');
-        } else {
-          callLink.href = '#';
-          callLink.classList.add('is-off');
-        }
-
-        const mailLink = document.getElementById('mMailLink');
-        if (mail) {
-          mailLink.href = mail;
-          mailLink.classList.remove('is-off');
-        } else {
-          mailLink.href = '#';
-          mailLink.classList.add('is-off');
-        }
-      });
     });
   </script>
 </body>

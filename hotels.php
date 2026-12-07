@@ -456,6 +456,24 @@ $hotels = $pdo->query("
       display: none !important;
     }
 
+    .lavache-ad-row {
+      background-color: #ffffff;
+      border: 1px solid #e5e7eb;
+      border-radius: 0.65rem;
+      padding: 0.45rem 0.65rem;
+      margin-bottom: 0.6rem;
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03);
+      overflow: hidden;
+    }
+
+    .lavache-ad-row img {
+      display: block;
+      width: 100%;
+      max-height: 135px;
+      object-fit: cover;
+      border-radius: 0.45rem;
+    }
+
     .hotel-info {
       min-width: 0;
       flex: 1 1 auto;
@@ -565,6 +583,9 @@ $hotels = $pdo->query("
         width: 30px;
         height: 30px;
       }
+      .lavache-ad-row img {
+        max-height: 95px;
+      }
     }
   </style>
 </head>
@@ -654,7 +675,7 @@ $hotels = $pdo->query("
           );
           $searchBlob = mb_strtolower(trim($nom . ' ' . ($h['adresse'] ?? '') . ' ' . ($h['code_postal'] ?? '') . ' ' . ($h['ville'] ?? '')), 'UTF-8');
         ?>
-        <div class="hotel-row-card" data-search="<?= htmlspecialchars($searchBlob, ENT_QUOTES, 'UTF-8') ?>">
+        <div class="hotel-row-card dash-row" data-search="<?= htmlspecialchars($searchBlob, ENT_QUOTES, 'UTF-8') ?>">
           <div class="hotel-info">
             <div class="hotel-line-1">
               <span class="hotel-name"><?= htmlspecialchars($nom, ENT_QUOTES, 'UTF-8') ?></span><?php if ($etoiles > 0): ?><span class="hotel-stars"><?= str_repeat('★', $etoiles) ?></span><?php endif; ?>
@@ -811,6 +832,29 @@ $hotels = $pdo->query("
       });
     });
 
+    function createAdRow() {
+      const adRow = document.createElement('div');
+      adRow.className = 'lavache-ad-row';
+      const img = document.createElement('img');
+      img.src = 'pub.jpg';
+      img.alt = 'Publicité';
+      adRow.appendChild(img);
+      return adRow;
+    }
+
+    // Alternance stricte : 5 hôtels visibles -> pub.jpg -> 5 hôtels visibles, uniquement s'il reste >= 1 résultat en dessous
+    function refreshAdsLayout() {
+      document.querySelectorAll('.lavache-ad-row').forEach(ad => ad.remove());
+
+      const visibleRows = Array.from(document.querySelectorAll('#lavacheMainContent .dash-row')).filter(
+        row => !row.classList.contains('is-hidden')
+      );
+
+      for (let i = 4; i < visibleRows.length - 1; i += 5) {
+        visibleRows[i].insertAdjacentElement('afterend', createAdRow());
+      }
+    }
+
     function normalize(str) {
       return (str || '')
         .toLowerCase()
@@ -824,7 +868,7 @@ $hotels = $pdo->query("
     function applySearch() {
       const q = normalize(document.getElementById('searchInput')?.value || '');
       const terms = q ? q.split(' ').filter(Boolean) : [];
-      const cards = Array.from(document.querySelectorAll('.hotel-row-card'));
+      const cards = Array.from(document.querySelectorAll('#lavacheMainContent .dash-row'));
       let visibleCount = 0;
 
       cards.forEach(card => {
@@ -838,6 +882,8 @@ $hotels = $pdo->query("
       if (emptyEl) {
         emptyEl.classList.toggle('d-none', !(cards.length > 0 && visibleCount === 0));
       }
+
+      refreshAdsLayout();
     }
 
     document.getElementById('searchPlay')?.addEventListener('click', applySearch);
@@ -848,6 +894,8 @@ $hotels = $pdo->query("
         applySearch();
       }
     });
+
+    refreshAdsLayout();
   </script>
 </body>
 </html>

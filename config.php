@@ -5,11 +5,11 @@
 // =============================================
 
 // Paramètres de connexion OVH
-$host     = 'lavachpsergelv60.mysql.db';
+$host     = 'localhost';
 $port     = '3306';
-$dbname   = 'sergelv60';
-$username = 'sergelv60';
-$password = 'lavache-serGe6';
+$dbname   = 'lavache';
+$username = 'root';
+$password = '';
 
 try {
     // Création de la connexion PDO en TCP sur le port 3306
