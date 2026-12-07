@@ -136,6 +136,7 @@ $shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' :
     :root {
       --row-max: 900px;
       --nav-height: 66px;
+      --brand-logo-size: 44px;
     }
 
     body {
@@ -204,8 +205,8 @@ $shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' :
     }
 
     .lavache-navbar .navbar-brand img {
-      width: 44px;
-      height: 44px;
+      width: var(--brand-logo-size);
+      height: var(--brand-logo-size);
       object-fit: contain;
       border-radius: 0.65rem;
       background: #f8fafc;
@@ -231,7 +232,7 @@ $shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' :
     .nav-live-sub {
       font-size: 1.04rem;
       font-weight: 400;
-      color: #dc3545;
+      color: #0d6efd;
       font-variant: small-caps;
       letter-spacing: 0.03em;
       white-space: nowrap;
@@ -239,15 +240,42 @@ $shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' :
       text-overflow: ellipsis;
     }
 
+    .nav-live-date-row {
+      display: inline-flex;
+      align-items: center;
+      gap: 0.35rem;
+      margin-top: 0.12rem;
+      max-width: 100%;
+      min-width: 0;
+    }
+
     .nav-live-date {
       font-size: 0.85rem;
       font-weight: 400;
       color: #6b7280;
       font-variant-numeric: tabular-nums;
-      margin-top: 0.12rem;
       white-space: nowrap;
       overflow: hidden;
       text-overflow: ellipsis;
+    }
+
+    /* Petit calendrier rouge juste après la date/heure */
+    .nav-mini-calendar-link {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      color: #dc3545;
+      font-size: 0.88rem;
+      line-height: 1;
+      text-decoration: none;
+      flex-shrink: 0;
+      transition: color 0.15s ease, transform 0.15s ease;
+    }
+
+    .nav-mini-calendar-link:hover,
+    .nav-mini-calendar-link:focus {
+      color: #b02a37;
+      transform: scale(1.1);
     }
 
     .lavache-nav-right {
@@ -279,10 +307,10 @@ $shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' :
     .case-search.is-partial-overlay {
       position: absolute;
       top: 50%;
-      right: 46px;
+      right: 1rem;
       transform: translateY(-50%);
       width: 205px;
-      max-width: calc(100% - 106px);
+      max-width: calc(100% - 76px);
       background: rgba(255, 255, 255, 0.96);
       border-color: #cbd5e1;
       box-shadow: -4px 2px 12px rgba(15, 23, 42, 0.08);
@@ -331,31 +359,6 @@ $shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' :
       cursor: pointer;
       font-size: 0.85rem;
       flex-shrink: 0;
-    }
-
-    .nav-calendar-link {
-      width: 34px;
-      height: 34px;
-      padding: 0;
-      border: none;
-      background: transparent;
-      color: #0d6efd;
-      text-decoration: none;
-      display: inline-flex;
-      align-items: center;
-      justify-content: center;
-      font-size: 1.45rem;
-      line-height: 1;
-      flex-shrink: 0;
-      position: relative;
-      z-index: 15;
-      transition: color 0.15s ease, transform 0.15s ease;
-    }
-
-    .nav-calendar-link:hover,
-    .nav-calendar-link:focus {
-      color: #1d4ed8;
-      transform: scale(1.06);
     }
 
     .page-wrap {
@@ -522,7 +525,7 @@ $shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' :
       margin-top: 0.2rem;
     }
 
-    /* Modale "réserver" compacte (cadre resserré + bouton sur 2 lignes) */
+    /* Modale "réserver" compacte (cadre resserré + texte d'information et Continuer) */
     .modal-new-reserver .modal-dialog {
       max-width: 310px;
       width: calc(100vw - 1.5rem);
@@ -601,27 +604,27 @@ $shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' :
       margin: 0.7rem 0 0.65rem;
     }
 
-.modal-new-reserver .btn-reserver-direct {
-  background-color: #198754;
-  border-color: #198754;
-  color: #ffffff;
-  border-radius: 0.55rem;
-  padding: 0.55rem 0.85rem;
-  font-size: 0.96rem; /* Agrandi */
-  font-weight: 400; /* Sans gras */
-  line-height: 1.3;
-  width: 100%;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  text-align: center;
-}
+    .modal-new-reserver .btn-reserver-direct {
+      background-color: #198754;
+      border-color: #198754;
+      color: #ffffff;
+      border-radius: 0.55rem;
+      padding: 0.55rem 0.85rem;
+      font-size: 0.9rem;
+      font-weight: 400;
+      line-height: 1.35;
+      width: 100%;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+    }
 
-.modal-new-reserver .btn-reserver-direct span {
-  display: block;
-  font-weight: 400;
-}
+    .modal-new-reserver .btn-reserver-direct span {
+      display: block;
+      font-weight: 400;
+    }
 
     .modal-new-reserver .btn-reserver-direct:hover,
     .modal-new-reserver .btn-reserver-direct:focus {
@@ -673,16 +676,15 @@ $shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' :
     }
 
     @media (max-width: 576px) {
+      :root {
+        --brand-logo-size: 36px;
+      }
       .navbar.lavache-navbar {
         min-height: 58px;
         padding: 0.45rem 0.65rem;
       }
       .lavache-navbar .container-fluid {
         gap: 0.4rem;
-      }
-      .lavache-navbar .navbar-brand img {
-        width: 36px;
-        height: 36px;
       }
       .nav-live-info {
         padding-left: 0.45rem;
@@ -692,6 +694,9 @@ $shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' :
       }
       .nav-live-date {
         font-size: 0.72rem;
+      }
+      .nav-mini-calendar-link {
+        font-size: 0.78rem;
       }
       .lavache-nav-right {
         gap: 0.45rem;
@@ -711,14 +716,9 @@ $shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' :
         height: 24px;
       }
       .case-search.is-partial-overlay {
-        right: 40px;
+        right: 0.65rem;
         width: 156px;
-        max-width: calc(100% - 88px);
-      }
-      .nav-calendar-link {
-        width: 30px;
-        height: 30px;
-        font-size: 1.25rem;
+        max-width: calc(100% - 62px);
       }
       .hotel-row-card {
         padding: 0.55rem 0.65rem;
@@ -751,7 +751,13 @@ $shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' :
 
       <div class="nav-live-info" id="navLiveInfo">
         <span class="nav-live-sub">Plus+ d'Hôtels &amp; Rooms</span>
-        <span class="nav-live-date" id="navDateLine">Samedi 5 décembre | 23:06:00</span>
+        <div class="nav-live-date-row">
+          <span class="nav-live-date" id="navDateLine">Lundi 7 décembre | 11:20:00</span>
+          <a href="index.php" class="nav-mini-calendar-link"
+             title="Autres Dates et Hôtels" aria-label="Autres Dates et Hôtels">
+            <i class="bi bi-calendar3"></i>
+          </a>
+        </div>
       </div>
 
       <div class="lavache-nav-right">
@@ -763,11 +769,6 @@ $shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' :
             <i class="bi bi-play-fill"></i>
           </button>
         </div>
-
-        <a href="index.php" class="nav-calendar-link"
-           title="Autres Dates et Hôtels" aria-label="Autres Dates et Hôtels">
-          <i class="bi bi-calendar-date-fill"></i>
-        </a>
       </div>
     </div>
   </nav>
@@ -900,8 +901,7 @@ $shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' :
 
           <div class="modal-actions">
             <a id="rDirectLink" href="#" target="_blank" rel="noopener" class="btn btn-reserver-direct">
-              <span>Réserver en direct</span>
-              <span>sur le site de l'hôtel</span>
+              <span>votre reservation est dirigé vers le site officiel de l'hotel. Continuer</span>
             </a>
 
             <div class="modal-contact-icons">
@@ -1024,51 +1024,41 @@ $shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' :
       setTimeout(enablePartialSearchOverlay, 2000);
     });
 
-    function configureModalLink(el, href) {
-      if (!el) return;
-      if (href && href !== '#') {
-        el.href = href;
-        el.classList.remove('is-off');
-        el.removeAttribute('aria-disabled');
-      } else {
-        el.href = '#';
-        el.classList.add('is-off');
-        el.setAttribute('aria-disabled', 'true');
-      }
-    }
-
     document.querySelectorAll('.btn-open-reserver-modal').forEach(function (btn) {
       btn.addEventListener('click', function () {
         const nbEtoiles = parseInt(btn.getAttribute('data-hotel-etoiles') || '0', 10);
         const adresse = btn.getAttribute('data-hotel-adresse') || '';
+        const url = btn.getAttribute('data-hotel-url') || '#';
+        const code = btn.getAttribute('data-hotel-code') || '';
+        const share = btn.getAttribute('data-hotel-share') || '#';
+        const tel = btn.getAttribute('data-hotel-tel') || '';
+        const mail = btn.getAttribute('data-hotel-mail') || '';
+
         document.getElementById('rModalDate').textContent = getFormattedFrenchDateTime();
         document.getElementById('rHotelNom').textContent = btn.getAttribute('data-hotel-nom') || '';
         document.getElementById('rHotelEtoiles').textContent = nbEtoiles > 0 ? '★'.repeat(nbEtoiles) : '';
         document.getElementById('rHotelAdresse').textContent = adresse !== '' ? adresse : 'Adresse non renseignée';
-        document.getElementById('rHotelCode').textContent = btn.getAttribute('data-hotel-code') || '';
+        document.getElementById('rDirectLink').setAttribute('href', url);
+        document.getElementById('rShareLink').setAttribute('href', share);
+        document.getElementById('rHotelCode').textContent = code;
 
-        const directUrl = btn.getAttribute('data-hotel-url') || '#';
-        const directEl = document.getElementById('rDirectLink');
-        if (directEl) {
-          directEl.href = directUrl;
+        const callEl = document.getElementById('rCallLink');
+        if (tel !== '') {
+          callEl.setAttribute('href', tel);
+          callEl.classList.remove('is-off');
+        } else {
+          callEl.setAttribute('href', '#');
+          callEl.classList.add('is-off');
         }
 
-        configureModalLink(document.getElementById('rShareLink'), btn.getAttribute('data-hotel-share'));
-        configureModalLink(document.getElementById('rCallLink'), btn.getAttribute('data-hotel-tel'));
-        configureModalLink(document.getElementById('rMailLink'), btn.getAttribute('data-hotel-mail'));
-      });
-    });
-
-    document.querySelectorAll('.btn-open-offre-modal').forEach(function (btn) {
-      btn.addEventListener('click', function () {
-        const nbEtoiles = parseInt(btn.getAttribute('data-hotel-etoiles') || '0', 10);
-        const adresse = btn.getAttribute('data-hotel-adresse') || '';
-        document.getElementById('offreHotelId').value = btn.getAttribute('data-hotel-id') || '';
-        document.getElementById('offreHotelNom').textContent = btn.getAttribute('data-hotel-nom') || '';
-        document.getElementById('offreHotelEtoiles').textContent = nbEtoiles > 0 ? '★'.repeat(nbEtoiles) : '';
-        document.getElementById('offreHotelAdresse').textContent = adresse !== '' ? adresse : 'Adresse non renseignée';
-        document.getElementById('type_chambre').selectedIndex = 0;
-        document.getElementById('type_chambre').focus();
+        const mailEl = document.getElementById('rMailLink');
+        if (mail !== '') {
+          mailEl.setAttribute('href', mail);
+          mailEl.classList.remove('is-off');
+        } else {
+          mailEl.setAttribute('href', '#');
+          mailEl.classList.add('is-off');
+        }
       });
     });
 
@@ -1082,6 +1072,7 @@ $shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' :
       return adRow;
     }
 
+    // Alternance stricte : 5 hôtels visibles -> pub.jpg -> 5 hôtels visibles, uniquement s'il reste >= 1 résultat en dessous
     function refreshAdsLayout() {
       document.querySelectorAll('.lavache-ad-row').forEach(ad => ad.remove());
 
@@ -1099,7 +1090,6 @@ $shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' :
         .toLowerCase()
         .normalize('NFD')
         .replace(/[\u0300-\u036f]/g, '')
-        .replace(/\bdouble\b|300(?:\s*,\s*00)?\s*€?/gi, ' ')
         .replace(/[^a-z0-9\s]/g, ' ')
         .replace(/\s+/g, ' ')
         .trim();
