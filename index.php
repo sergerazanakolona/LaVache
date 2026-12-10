@@ -1,12 +1,15 @@
 <?php
 // =============================================
-// Splash vache.png + vache.mp3
-// Chargement direct depuis la table `hotels`
+// index.php
+// Splash vache.png + vache.mp3 (synchronisés)
+// Recherche souple : familial → Familiale
 // Rythme dynamique : 5 hôtels visibles -> 1 pub
+// Redirection directe vers url_offre sans affichage dans la modale
 // =============================================
 
 if (session_status() === PHP_SESSION_NONE) {
     session_start();
+    date_default_timezone_set('Europe/Paris');
 }
 
 $isLoggedIn = !empty($_SESSION['user_id']);
@@ -26,38 +29,42 @@ if (empty($_SESSION['csrf_token'])) {
     $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
 }
 
-// Détection dynamique des colonnes optionnelles sur `hotels`
-$hotelColumns = [];
+$hasUrlOffre = false;
 try {
-    $hColStmt = $pdo->query("SHOW COLUMNS FROM hotels");
-    foreach ($hColStmt->fetchAll() as $col) {
-        $hotelColumns[$col['Field']] = true;
-    }
+    $colCheck = $pdo->query("SHOW COLUMNS FROM offres LIKE 'url_offre'")->fetch();
+    $hasUrlOffre = !empty($colCheck);
 } catch (Throwable $e) {
-    $hotelColumns = [];
+    $hasUrlOffre = false;
 }
 
-$shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' : 'http')
-           . '://' . ($_SERVER['HTTP_HOST'] ?? 'localhost')
-           . '/lavache/utilisateur.php';
-
-// Redirection directe vers le site de l'hôtel
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'reserver_hotel_direct') {
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'reserver_direct') {
     $token   = $_POST['csrf_token'] ?? '';
-    $hotelId = isset($_POST['hotel_id']) ? (int) $_POST['hotel_id'] : 0;
+    $offreId = isset($_POST['offre_id']) ? (int) $_POST['offre_id'] : 0;
 
-    if (!hash_equals($_SESSION['csrf_token'], $token) || $hotelId <= 0) {
+    if (!hash_equals($_SESSION['csrf_token'], $token) || $offreId <= 0) {
         header('Location: index.php', true, 302);
         exit;
     }
 
-    $urlSelect = !empty($hotelColumns['url']) ? "url" : "'' AS url";
-    $stmtRedir = $pdo->prepare("SELECT id, {$urlSelect} FROM hotels WHERE id = :id LIMIT 1");
-    $stmtRedir->execute([':id' => $hotelId]);
-    $rowHotel = $stmtRedir->fetch();
+   $selectUrl = $hasUrlOffre ? "o.url_offre, h.url AS hotel_url" : "NULL AS url_offre, h.url AS hotel_url";
+    $stmtRedir = $pdo->prepare("
+        SELECT {$selectUrl}
+        FROM offres o
+        JOIN hotels h ON o.hotel_id = h.id
+        WHERE o.id = :id
+          AND o.statut = 'active'
+          AND DATE(o.created_at) = CURDATE()
+        LIMIT 1
+    ");
+    $stmtRedir->execute([':id' => $offreId]);
+    $rowOffre = $stmtRedir->fetch();
 
-    if ($rowHotel) {
-        $cible = trim((string) ($rowHotel['url'] ?? ''));
+    if ($rowOffre) {
+        $cible = trim((string) ($rowOffre['url_offre'] ?? ''));
+        if ($cible === '') {
+            $cible = trim((string) ($rowOffre['hotel_url'] ?? ''));
+        }
+
         $scheme = strtolower((string) parse_url($cible, PHP_URL_SCHEME));
         if ($cible !== '' && filter_var($cible, FILTER_VALIDATE_URL) && in_array($scheme, ['http', 'https'], true)) {
             header('Location: ' . $cible, true, 302);
@@ -65,24 +72,26 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'reser
         }
     }
 
-    header('Location: ' . $shareBase . '?hotel=' . urlencode((string) $hotelId), true, 302);
+ header('Location: index.php', true, 302);
     exit;
 }
 
-$selectFields = ["id", "nom", "adresse", "code_postal", "ville"];
-$selectFields[] = !empty($hotelColumns['etoiles']) ? "etoiles" : "0 AS etoiles";
-$selectFields[] = !empty($hotelColumns['telephone']) ? "telephone" : "'' AS telephone";
-$selectFields[] = !empty($hotelColumns['email']) ? "email" : "'' AS email";
-$selectFields[] = !empty($hotelColumns['url']) ? "url" : "'' AS url";
+// REMPLACEZ L'ANCIEN BLOC PAR CELUI-CI :
+$sql = "SELECT o.*, h.nom, h.etoiles, h.adresse, h.code_postal, h.ville,
+               h.telephone, h.email, h.logo, h.url
+        FROM offres o
+        JOIN hotels h ON o.hotel_id = h.id
+        WHERE o.statut = 'active'
+          AND DATE(o.created_at) = CURDATE()
+        ORDER BY o.created_at DESC";
+$stmt = $pdo->query($sql);
+$offres = $stmt->fetchAll();
 
-$orderBy = !empty($hotelColumns['created_at']) ? "created_at DESC, nom ASC" : "nom ASC";
-$stmt = $pdo->query("
-    SELECT " . implode(', ', $selectFields) . "
-    FROM hotels
-    ORDER BY {$orderBy}
-");
-$hotels = $stmt->fetchAll();
+$shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' : 'http')
+           . '://' . ($_SERVER['HTTP_HOST'] ?? 'localhost')
+           . '/lavache/utilisateur.php';
 ?>
+
 <!DOCTYPE html>
 <html lang="fr">
 <head>
@@ -96,9 +105,7 @@ $hotels = $stmt->fetchAll();
     :root {
       --row-max: 760px;
       --nav-height: 66px;
-      --brand-logo-size: 44px;
     }
-
     body {
       background: #e9ecef;
       min-height: 100vh;
@@ -108,12 +115,10 @@ $hotels = $stmt->fetchAll();
       margin: 0;
     }
 
-    /* Masquer toute ancienne navbar résiduelle */
     body > nav.navbar:not(.lavache-navbar) {
       display: none !important;
     }
 
-    /* Navbar unifiée */
     .navbar.lavache-navbar {
       min-height: 66px;
       padding: max(0.55rem, env(safe-area-inset-top)) 1rem 0.55rem 1rem !important;
@@ -154,8 +159,8 @@ $hotels = $stmt->fetchAll();
     }
 
     .lavache-navbar .navbar-brand img {
-      width: var(--brand-logo-size) !important;
-      height: var(--brand-logo-size) !important;
+      width: 44px !important;
+      height: 44px !important;
       object-fit: contain;
       border-radius: 0.65rem;
       background: #f8fafc;
@@ -236,7 +241,6 @@ $hotels = $stmt->fetchAll();
       z-index: 10;
     }
 
-    /* Champ de recherche intégré dans le navbar */
     .case-search {
       display: inline-flex;
       flex-wrap: nowrap;
@@ -313,17 +317,15 @@ $hotels = $stmt->fetchAll();
       background: #157347;
     }
 
-    /* Conteneur principal */
     .wrap {
       max-width: var(--row-max);
       margin: 0 auto;
       padding: 0.65rem 0.85rem 0.85rem;
     }
 
-    /* Carte hôtel compacte */
     .dash-row {
       display: grid;
-      grid-template-columns: minmax(0, 1fr) auto;
+      grid-template-columns: minmax(0, 1.4fr) auto auto;
       align-items: center;
       gap: 0.5rem 0.65rem;
       background: #fff;
@@ -337,7 +339,6 @@ $hotels = $stmt->fetchAll();
     }
     .dash-row.is-hidden { display: none !important; }
 
-    /* Encadré publicitaire */
     .ad-row {
       background: #fff;
       border-radius: 1rem;
@@ -397,6 +398,19 @@ $hotels = $stmt->fetchAll();
       overflow: hidden;
       text-overflow: ellipsis;
     }
+    .col-mid { text-align: right; line-height: 1.2; white-space: nowrap; }
+    .type {
+      font-size: 0.75rem;
+      color: #dc3545;
+      max-width: 115px;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    .price {
+      font-size: 1rem;
+      font-weight: 600;
+      color: #dc3545;
+    }
     .actions { display: flex; align-items: center; gap: 0.3rem; flex-shrink: 0; }
     .act {
       display: inline-flex; align-items: center; justify-content: center;
@@ -420,7 +434,6 @@ $hotels = $stmt->fetchAll();
       text-align: center; color: #6c757d;
     }
 
-    /* Modale compacte avec date centrée + icônes Share, Call, Mail */
     .modal-compact .modal-dialog {
       max-width: 305px;
       margin: 0.75rem auto;
@@ -480,6 +493,21 @@ $hotels = $stmt->fetchAll();
       color: #495057;
       margin-top: 0.15rem;
     }
+    .modal-compact .modal-room-price {
+      margin-top: 0.45rem;
+      padding: 0.35rem 0.5rem;
+      background: #fff5f5;
+      border-radius: 0.55rem;
+      font-size: 0.82rem;
+      color: #b02a37;
+      font-weight: 500;
+    }
+    .modal-compact .modal-price {
+      font-size: 1.08rem;
+      font-weight: 700;
+      color: #b02a37;
+      margin-left: 0.25rem;
+    }
     .modal-compact .modal-actions {
       display: flex;
       flex-direction: column;
@@ -524,8 +552,14 @@ $hotels = $stmt->fetchAll();
       padding: 0.2rem 0.5rem;
       display: inline-block;
     }
+    .modal-compact .modal-direct {
+      font-size: 0.68rem;
+      color: #6c757d;
+      margin-top: 0.3rem;
+    }
 
     #splash {
+      --splash-ms: 2500ms;
       position: fixed; inset: 0; z-index: 9999; background: #0d6efd;
       display: flex; align-items: center; justify-content: center;
       transition: opacity 0.45s ease, visibility 0.45s ease;
@@ -533,23 +567,24 @@ $hotels = $stmt->fetchAll();
     #splash.hide { opacity: 0; visibility: hidden; pointer-events: none; }
     .splash-logo {
       width: 80px; height: 80px; object-fit: contain; border-radius: 20px;
-      background: #fff; padding: 10px; animation: splashGrow 2.5s ease-out forwards;
+      background: #fff; padding: 10px;
+      animation: splashGrow var(--splash-ms) ease-out forwards;
     }
     @keyframes splashGrow {
       from { transform: scale(0.55); opacity: 0.85; }
       to   { transform: scale(1.4); opacity: 1; }
     }
-
     @media (max-width: 576px) {
-      :root {
-        --brand-logo-size: 36px;
-      }
       .navbar.lavache-navbar {
         min-height: 58px;
         padding: 0.45rem 0.65rem !important;
       }
       .lavache-navbar .container-fluid {
         gap: 0.4rem;
+      }
+      .lavache-navbar .navbar-brand img {
+        width: 36px !important;
+        height: 36px !important;
       }
       .nav-live-info {
         padding-left: 0.45rem;
@@ -576,7 +611,7 @@ $hotels = $stmt->fetchAll();
         padding: 0.5rem 0.55rem 0.75rem;
       }
       .dash-row {
-        grid-template-columns: minmax(0, 1fr) auto;
+        grid-template-columns: minmax(0, 1fr) auto auto;
         padding: 0.48rem 0.6rem;
         gap: 0.4rem;
       }
@@ -602,7 +637,7 @@ $hotels = $stmt->fetchAll();
       <div class="nav-live-info" id="navLiveInfo">
         <span class="nav-live-sub">Today's Hotels &amp; Rooms</span>
         <div class="nav-live-date-row">
-          <span class="nav-live-date" id="navDateLine">Lundi 7 décembre | 15:04:00</span>
+          <span class="nav-live-date" id="navDateLine">Jeudi 10 décembre | 01:25:56</span>
           <a href="plus-hotels-rooms.php" class="nav-mini-calendar-link"
              title="Autres Dates et Hôtels" aria-label="Autres Dates et Hôtels">
             <i class="bi bi-calendar3"></i>
@@ -614,7 +649,7 @@ $hotels = $stmt->fetchAll();
         <div class="case-search" id="lavacheCaseSearch">
           <span class="search-loupe"><i class="bi bi-search"></i></span>
           <input type="search" id="searchInput" class="filter-search"
-                 placeholder="Ville, CP, hôtel…" autocomplete="off">
+                 placeholder="Ville, CP, hôtel, chambre…" autocomplete="off">
           <button type="button" class="search-play" id="searchPlay" title="Valider">
             <i class="bi bi-play-fill"></i>
           </button>
@@ -624,34 +659,35 @@ $hotels = $stmt->fetchAll();
   </nav>
 
   <div class="wrap">
-    <!-- Liste des hôtels depuis la table `hotels` -->
-    <div id="hotelsList">
-      <?php if (empty($hotels)): ?>
-        <div class="empty">Aucun hôtel disponible pour le moment.</div>
+    <div id="offersList">
+      <?php if (empty($offres)): ?>
+        <div class="empty">Aucune offre disponible pour le moment.</div>
       <?php else: ?>
-        <?php foreach ($hotels as $index => $h): ?>
+        <?php foreach ($offres as $index => $o): ?>
           <?php
-            $hotelId = (int) ($h['id'] ?? 0);
-            $nom     = (string) ($h['nom'] ?? '');
-            $etoiles = max(0, min(5, (int) ($h['etoiles'] ?? 0)));
-            $adr     = trim((string) ($h['adresse'] ?? ''));
-            $cp      = trim((string) ($h['code_postal'] ?? ''));
-            $ville   = trim((string) ($h['ville'] ?? ''));
-            $tel     = preg_replace('/[^0-9+]/', '', (string) ($h['telephone'] ?? ''));
-            $email   = trim((string) ($h['email'] ?? ''));
+            $offreId = (int) ($o['id'] ?? 0);
+            $nom     = (string) ($o['nom'] ?? '');
+            $etoiles = max(0, min(5, (int) ($o['etoiles'] ?? 0)));
+            $adr     = trim((string) ($o['adresse'] ?? ''));
+            $cp      = trim((string) ($o['code_postal'] ?? ''));
+            $ville   = trim((string) ($o['ville'] ?? ''));
+            $type    = (string) ($o['type_chambre'] ?? '');
+            $prix    = (float) ($o['prix'] ?? 0);
+            $tel     = preg_replace('/[^0-9+]/', '', (string) ($o['telephone'] ?? ''));
+            $email   = trim((string) ($o['email'] ?? ''));
 
             $addrLine = $adr;
             if ($cp !== '' || $ville !== '') {
                 $addrLine .= ($addrLine !== '' ? ', ' : '') . trim($cp . ' ' . $ville);
             }
 
-            $codePromo = 'LAVACHE-' . strtoupper(substr(md5((string) ($hotelId !== 0 ? $hotelId : $index)), 0, 6));
-            $shareText = "Hôtel LaVache : {$nom}";
-            $shareUrl  = $shareBase . '?hotel=' . urlencode((string) ($hotelId !== 0 ? $hotelId : $index));
+            $codePromo = 'LAVACHE-' . strtoupper(substr(md5((string) ($o['id'] ?? $index)), 0, 6));
+            $shareText = "Offre LaVache : {$nom} — {$type} à " . number_format($prix, 2, ',', ' ') . " €";
+            $shareUrl  = $shareBase . '?offre=' . urlencode((string) ($o['id'] ?? $index));
             $waLink    = 'https://wa.me/?text=' . urlencode($shareText . ' ' . $shareUrl);
             $telLink   = $tel !== '' ? 'tel:' . $tel : '';
             $mailLink  = $email !== '' ? 'mailto:' . $email . '?subject=' . rawurlencode("Demande de réservation - {$nom}") : '';
-            $searchBlob = mb_strtolower(trim($nom . ' ' . $adr . ' ' . $cp . ' ' . $ville), 'UTF-8');
+            $searchBlob = mb_strtolower(trim($nom . ' ' . $adr . ' ' . $cp . ' ' . $ville . ' ' . $type), 'UTF-8');
           ?>
           <div class="dash-row" data-search="<?= htmlspecialchars($searchBlob, ENT_QUOTES, 'UTF-8') ?>">
             <div class="col-left">
@@ -666,15 +702,22 @@ $hotels = $stmt->fetchAll();
               </div>
             </div>
 
+            <div class="col-mid">
+              <div class="type"><?= htmlspecialchars($type, ENT_QUOTES, 'UTF-8') ?></div>
+              <div class="price"><?= number_format($prix, 0, ',', ' ') ?> €</div>
+            </div>
+
             <div class="actions">
               <button type="button"
                       class="act act-book btn-open-booking"
                       data-bs-toggle="modal"
                       data-bs-target="#modalBooking"
-                      data-hotel-id="<?= $hotelId ?>"
+                      data-offre-id="<?= $offreId ?>"
                       data-hotel="<?= htmlspecialchars($nom, ENT_QUOTES, 'UTF-8') ?>"
                       data-etoiles="<?= $etoiles ?>"
                       data-addr="<?= htmlspecialchars($addrLine, ENT_QUOTES, 'UTF-8') ?>"
+                      data-type="<?= htmlspecialchars($type, ENT_QUOTES, 'UTF-8') ?>"
+                      data-price="<?= htmlspecialchars(number_format($prix, 2, ',', ' ') . ' €', ENT_QUOTES, 'UTF-8') ?>"
                       data-code="<?= htmlspecialchars($codePromo, ENT_QUOTES, 'UTF-8') ?>"
                       data-share="<?= htmlspecialchars($waLink, ENT_QUOTES, 'UTF-8') ?>"
                       data-tel="<?= htmlspecialchars($telLink, ENT_QUOTES, 'UTF-8') ?>"
@@ -687,10 +730,12 @@ $hotels = $stmt->fetchAll();
                       title="Détails"
                       data-bs-toggle="modal"
                       data-bs-target="#modalBooking"
-                      data-hotel-id="<?= $hotelId ?>"
+                      data-offre-id="<?= $offreId ?>"
                       data-hotel="<?= htmlspecialchars($nom, ENT_QUOTES, 'UTF-8') ?>"
                       data-etoiles="<?= $etoiles ?>"
                       data-addr="<?= htmlspecialchars($addrLine, ENT_QUOTES, 'UTF-8') ?>"
+                      data-type="<?= htmlspecialchars($type, ENT_QUOTES, 'UTF-8') ?>"
+                      data-price="<?= htmlspecialchars(number_format($prix, 2, ',', ' ') . ' €', ENT_QUOTES, 'UTF-8') ?>"
                       data-code="<?= htmlspecialchars($codePromo, ENT_QUOTES, 'UTF-8') ?>"
                       data-share="<?= htmlspecialchars($waLink, ENT_QUOTES, 'UTF-8') ?>"
                       data-tel="<?= htmlspecialchars($telLink, ENT_QUOTES, 'UTF-8') ?>"
@@ -718,12 +763,11 @@ $hotels = $stmt->fetchAll();
             </div>
           </div>
         <?php endforeach; ?>
-        <div id="noSearchResults" class="empty d-none">Aucun hôtel ne correspond à votre recherche.</div>
+        <div id="noSearchResults" class="empty d-none">Aucune offre ne correspond à votre recherche.</div>
       <?php endif; ?>
     </div>
   </div>
 
-  <!-- Modale compacte avec date centrée et icônes Share, Call, Mail -->
   <div class="modal fade modal-compact" id="modalBooking" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
       <div class="modal-content">
@@ -737,19 +781,23 @@ $hotels = $stmt->fetchAll();
             <span class="stars" id="mStars"></span>
           </div>
           <div class="modal-addr" id="mAddr"></div>
+          <div class="modal-room-price">
+            <span id="mType"></span>
+            <span class="modal-price" id="mPrice"></span>
+          </div>
 
           <div class="modal-actions">
             <form method="post" action="index.php" target="_blank" class="w-100 m-0">
               <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($_SESSION['csrf_token'], ENT_QUOTES, 'UTF-8') ?>">
-              <input type="hidden" name="action" value="reserver_hotel_direct">
-              <input type="hidden" name="hotel_id" id="mHotelId" value="">
+              <input type="hidden" name="action" value="reserver_direct">
+              <input type="hidden" name="offre_id" id="mOffreId" value="">
               <button type="submit" id="mDirectBtn" class="btn btn-sm btn-success w-100 fw-semibold">
                 Réserver en direct
               </button>
             </form>
 
             <div class="modal-contact-icons">
-              <a id="mShareLink" href="#" target="_blank" rel="noopener" class="modal-icon-btn" title="Partager l'hôtel">
+              <a id="mShareLink" href="#" target="_blank" rel="noopener" class="modal-icon-btn" title="Partager l'offre">
                 <i class="bi bi-share"></i>
               </a>
               <a id="mCallLink" href="#" class="modal-icon-btn" title="Appeler l'hôtel">
@@ -762,6 +810,7 @@ $hotels = $stmt->fetchAll();
           </div>
 
           <div class="modal-code">Code promo : <strong id="mCode"></strong></div>
+          <div class="modal-direct">Tarif dernière minute valable aujourd'hui</div>
         </div>
       </div>
     </div>
@@ -786,6 +835,22 @@ $hotels = $stmt->fetchAll();
       document.documentElement.style.setProperty('--nav-height', nav.offsetHeight + 'px');
     }
 
+   syncNavHeight();
+
+    // REMPLACEZ VOTRE ANCIENNE FONCTION updateClocks() PAR CE BLOC :
+    let lastDayKey = new Date().toISOString().slice(0, 10);
+
+    function checkMidnightExpiration() {
+      const todayKey = new Date().toISOString().slice(0, 10);
+      if (todayKey !== lastDayKey) {
+        lastDayKey = todayKey;
+        const offersList = document.getElementById('offersList');
+        if (offersList) {
+          offersList.innerHTML = '<div class="empty">Aucune offre disponible pour le moment.</div>';
+        }
+      }
+    }
+
     function updateClocks() {
       const formatted = getFormattedFrenchDateTime();
       const navDateEl = document.getElementById('navDateLine');
@@ -796,7 +861,12 @@ $hotels = $stmt->fetchAll();
       if (modalDateEl) {
         modalDateEl.textContent = formatted;
       }
+      checkMidnightExpiration();
     }
+
+    updateClocks();
+    setInterval(updateClocks, 1000);
+    window.addEventListener('resize', syncNavHeight);
 
     syncNavHeight();
     updateClocks();
@@ -806,15 +876,66 @@ $hotels = $stmt->fetchAll();
     window.addEventListener('load', function () {
       const splash = document.getElementById('splash');
       const audio = document.getElementById('vacheAudio');
-      if (audio) {
-        audio.play().catch(function () {});
-      }
-      setTimeout(function () {
+      const fallbackMs = 2500;
+      let finished = false;
+      let fallbackTimer = null;
+
+      function closeSplashAndAudio() {
+        if (finished) return;
+        finished = true;
+        if (fallbackTimer) {
+          clearTimeout(fallbackTimer);
+          fallbackTimer = null;
+        }
+        if (audio) {
+          audio.pause();
+          try {
+            audio.currentTime = 0;
+          } catch (e) {}
+        }
         splash?.classList.add('hide');
-      }, 1600);
+      }
+
+      function setSplashDurationMs(ms) {
+        const safeMs = Math.max(400, Math.min(15000, Math.round(ms)));
+        if (splash) {
+          splash.style.setProperty('--splash-ms', safeMs + 'ms');
+        }
+        if (fallbackTimer) {
+          clearTimeout(fallbackTimer);
+        }
+        fallbackTimer = setTimeout(closeSplashAndAudio, safeMs);
+      }
+
+      setSplashDurationMs(fallbackMs);
+
+      if (audio) {
+        const applyAudioDuration = function () {
+          if (Number.isFinite(audio.duration) && audio.duration > 0) {
+            setSplashDurationMs(audio.duration * 1000);
+          }
+        };
+
+        audio.addEventListener('loadedmetadata', applyAudioDuration);
+        audio.addEventListener('durationchange', applyAudioDuration);
+        audio.addEventListener('ended', closeSplashAndAudio);
+        audio.addEventListener('error', closeSplashAndAudio);
+
+        try {
+          audio.currentTime = 0;
+        } catch (e) {}
+
+        const playPromise = audio.play();
+        if (playPromise && typeof playPromise.then === 'function') {
+          playPromise
+            .then(applyAudioDuration)
+            .catch(function () {
+              setSplashDurationMs(fallbackMs);
+            });
+        }
+      }
     });
 
-    // Remplissage de la modale de réservation
     document.querySelectorAll('.btn-open-booking').forEach(function (btn) {
       btn.addEventListener('click', function () {
         const nbEtoiles = parseInt(btn.getAttribute('data-etoiles') || '0', 10);
@@ -822,10 +943,12 @@ $hotels = $stmt->fetchAll();
         const mail = btn.getAttribute('data-mail') || '';
 
         document.getElementById('mDate').textContent = getFormattedFrenchDateTime();
-        document.getElementById('mHotelId').value = btn.getAttribute('data-hotel-id') || '';
+        document.getElementById('mOffreId').value = btn.getAttribute('data-offre-id') || '';
         document.getElementById('mHotel').textContent = btn.getAttribute('data-hotel') || '';
         document.getElementById('mStars').textContent = nbEtoiles > 0 ? '★'.repeat(nbEtoiles) : '';
         document.getElementById('mAddr').textContent = btn.getAttribute('data-addr') || '';
+        document.getElementById('mType').textContent = btn.getAttribute('data-type') || '';
+        document.getElementById('mPrice').textContent = btn.getAttribute('data-price') || '';
         document.getElementById('mCode').textContent = btn.getAttribute('data-code') || '';
         document.getElementById('mShareLink').setAttribute('href', btn.getAttribute('data-share') || '#');
 
@@ -868,9 +991,9 @@ $hotels = $stmt->fetchAll();
     }
 
     function refreshAdsLayout() {
-      document.querySelectorAll('#hotelsList .ad-row').forEach(ad => ad.remove());
+      document.querySelectorAll('#offersList .ad-row').forEach(ad => ad.remove());
 
-      const visibleRows = Array.from(document.querySelectorAll('#hotelsList .dash-row')).filter(
+      const visibleRows = Array.from(document.querySelectorAll('#offersList .dash-row')).filter(
         row => !row.classList.contains('is-hidden')
       );
 
@@ -886,13 +1009,16 @@ $hotels = $stmt->fetchAll();
         .replace(/[\u0300-\u036f]/g, '')
         .replace(/[^a-z0-9\s]/g, ' ')
         .replace(/\s+/g, ' ')
-        .trim();
+        .trim()
+        .split(' ')
+        .map(w => w.replace(/(ale|aux|es|s)$/i, ''))
+        .join(' ');
     }
 
     function applySearch() {
       const q = normalize(document.getElementById('searchInput')?.value || '');
       const terms = q ? q.split(' ').filter(Boolean) : [];
-      const cards = Array.from(document.querySelectorAll('#hotelsList .dash-row'));
+      const cards = Array.from(document.querySelectorAll('#offersList .dash-row'));
       let visibleCount = 0;
 
       cards.forEach(card => {

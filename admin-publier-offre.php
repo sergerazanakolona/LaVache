@@ -129,6 +129,30 @@ $hotels = $pdo->query("
     ORDER BY nom ASC
 ")->fetchAll();
 
+// Chargement des offres existantes par hôtel (pour badge + aperçu dans la modale)
+$offresParHotel = [];
+try {
+    $urlSelect = !empty($offreColumns['url_offre']) ? "url_offre" : "NULL AS url_offre";
+    $orderBy   = !empty($offreColumns['created_at']) ? "created_at DESC, id DESC" : "id DESC";
+    $offresStmt = $pdo->query("
+        SELECT id, hotel_id, type_chambre, prix, statut, {$urlSelect}
+        FROM offres
+        ORDER BY {$orderBy}
+    ");
+    foreach ($offresStmt->fetchAll() as $off) {
+        $hId = (int) $off['hotel_id'];
+        $offresParHotel[$hId][] = [
+            'id'           => (int) $off['id'],
+            'type_chambre' => (string) $off['type_chambre'],
+            'prix'         => (float) $off['prix'],
+            'statut'       => (string) $off['statut'],
+            'url_offre'    => $off['url_offre'] !== null ? (string) $off['url_offre'] : '',
+        ];
+    }
+} catch (Throwable $e) {
+    $offresParHotel = [];
+}
+
 $preselectedHotelId = isset($_GET['hotel_id']) ? (int) $_GET['hotel_id'] : 0;
 ?>
 <!DOCTYPE html>
@@ -267,7 +291,6 @@ $preselectedHotelId = isset($_GET['hotel_id']) ? (int) $_GET['hotel_id'] : 0;
       transition: width 0.25s ease, box-shadow 0.25s ease, background-color 0.25s ease;
     }
 
-    /* Après 2s : chevauche partiellement ce qui dépasse à gauche sans couvrir le logo */
     .case-search.is-partial-overlay {
       position: absolute;
       top: 50%;
@@ -467,6 +490,44 @@ $preselectedHotelId = isset($_GET['hotel_id']) ? (int) $_GET['hotel_id'] : 0;
       padding: 0.65rem 0.85rem 2.5rem;
     }
 
+    /* Barre de filtres par statut d'offres */
+    .filter-bar {
+      display: flex;
+      flex-wrap: wrap;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.4rem;
+      margin-bottom: 0.6rem;
+    }
+    .filter-pills {
+      display: inline-flex;
+      flex-wrap: wrap;
+      gap: 0.35rem;
+    }
+    .filter-pill {
+      border: 1px solid #cbd5e1;
+      background: #ffffff;
+      color: #374151;
+      border-radius: 999px;
+      padding: 0.22rem 0.65rem;
+      font-size: 0.76rem;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .filter-pill:hover {
+      background: #f8fafc;
+      border-color: #94a3b8;
+    }
+    .filter-pill.active {
+      background: #198754;
+      border-color: #198754;
+      color: #ffffff;
+    }
+    .filter-count {
+      font-size: 0.76rem;
+      color: #6b7280;
+    }
+
     /* Carte hôtel compacte SANS logo */
     .hotel-row-card {
       background-color: #ffffff;
@@ -528,24 +589,46 @@ $preselectedHotelId = isset($_GET['hotel_id']) ? (int) $_GET['hotel_id'] : 0;
       overflow: hidden;
     }
     .hotel-line-1 {
+      display: flex;
+      align-items: center;
+      gap: 0.35rem;
       font-size: 0.96rem;
       font-weight: 600;
       color: #111827;
       line-height: 1.25;
-      white-space: nowrap;
-      overflow: hidden;
-      text-overflow: ellipsis;
+      min-width: 0;
     }
     .hotel-name {
       text-transform: lowercase;
       font-variant: small-caps;
       font-variant-caps: small-caps;
       letter-spacing: 0.03em;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
     }
     .hotel-stars {
       color: #f59f00;
       font-size: 0.82rem;
-      margin-left: 0.3rem;
+      flex-shrink: 0;
+    }
+    .hotel-offers-badge {
+      font-size: 0.68rem;
+      font-weight: 500;
+      padding: 0.12rem 0.42rem;
+      border-radius: 999px;
+      flex-shrink: 0;
+      white-space: nowrap;
+    }
+    .hotel-offers-badge.has-active {
+      background-color: #d1fae5;
+      color: #065f46;
+      border: 1px solid #a7f3d0;
+    }
+    .hotel-offers-badge.no-active {
+      background-color: #f3f4f6;
+      color: #6b7280;
+      border: 1px solid #e5e7eb;
     }
     .hotel-line-2 {
       font-size: 0.8rem;
@@ -587,7 +670,7 @@ $preselectedHotelId = isset($_GET['hotel_id']) ? (int) $_GET['hotel_id'] : 0;
 
     /* Modale réduite aux 2/3 (~330px vs 500px standard) et centrée */
     #modalPublierOffre .modal-dialog {
-      max-width: 330px;
+      max-width: 340px;
       width: calc(100% - 1.5rem);
       margin: 0.75rem auto;
     }
@@ -633,6 +716,53 @@ $preselectedHotelId = isset($_GET['hotel_id']) ? (int) $_GET['hotel_id'] : 0;
     #modalPublierOffre .modal-footer .btn {
       font-size: 0.8rem;
       padding: 0.32rem 0.65rem;
+    }
+
+    /* Aperçu des offres existantes dans la modale */
+    .existing-offers-box {
+      margin-top: 0.65rem;
+      padding-top: 0.55rem;
+      border-top: 1px dashed #cbd5e1;
+    }
+    .existing-offers-title {
+      font-size: 0.74rem;
+      font-weight: 600;
+      color: #374151;
+      margin-bottom: 0.3rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .existing-offers-list {
+      max-height: 110px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 0.25rem;
+    }
+    .existing-offer-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.4rem;
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 0.4rem;
+      padding: 0.22rem 0.45rem;
+      font-size: 0.74rem;
+    }
+    .existing-offer-status {
+      font-size: 0.66rem;
+      padding: 0.08rem 0.35rem;
+      border-radius: 999px;
+    }
+    .existing-offer-status.active {
+      background: #d1fae5;
+      color: #065f46;
+    }
+    .existing-offer-status.inactive {
+      background: #fee2e2;
+      color: #991b1b;
     }
 
     @media (max-width: 576px) {
@@ -746,26 +876,59 @@ $preselectedHotelId = isset($_GET['hotel_id']) ? (int) $_GET['hotel_id'] : 0;
       </div>
     <?php endif; ?>
 
+    <?php if (!empty($hotels)): ?>
+      <div class="filter-bar">
+        <div class="filter-pills" role="group" aria-label="Filtrer par statut d'offre">
+          <button type="button" class="filter-pill active" data-offer-filter="all">Tous</button>
+          <button type="button" class="filter-pill" data-offer-filter="with-active">Avec offre active</button>
+          <button type="button" class="filter-pill" data-offer-filter="without-active">Sans offre active</button>
+        </div>
+        <span class="filter-count" id="visibleHotelsCount"></span>
+      </div>
+    <?php endif; ?>
+
     <div id="hotelsOfferList">
       <?php if (empty($hotels)): ?>
         <div class="alert alert-info">Aucun hôtel disponible pour le moment.</div>
       <?php else: ?>
         <?php foreach ($hotels as $h): ?>
           <?php
-            $hid     = (int) $h['id'];
-            $nom     = (string) $h['nom'];
-            $etoiles = max(0, min(5, (int) ($h['etoiles'] ?? 0)));
-            $addr    = trim(
+            $hid          = (int) $h['id'];
+            $nom          = (string) $h['nom'];
+            $etoiles      = max(0, min(5, (int) ($h['etoiles'] ?? 0)));
+            $hotelOffres  = $offresParHotel[$hid] ?? [];
+            $activeCount  = 0;
+            foreach ($hotelOffres as $o) {
+                if ($o['statut'] === 'active') {
+                    $activeCount++;
+                }
+            }
+            $addr = trim(
                 ($h['adresse'] ?? '') .
                 ((!empty($h['code_postal']) || !empty($h['ville'])) ? ', ' : '') .
                 ($h['code_postal'] ?? '') . ' ' . ($h['ville'] ?? '')
             );
             $searchBlob = mb_strtolower(trim($nom . ' ' . ($h['adresse'] ?? '') . ' ' . ($h['code_postal'] ?? '') . ' ' . ($h['ville'] ?? '')), 'UTF-8');
+            $offresJson = htmlspecialchars(json_encode($hotelOffres, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), ENT_QUOTES, 'UTF-8');
           ?>
-          <div class="hotel-row-card" data-search="<?= htmlspecialchars($searchBlob, ENT_QUOTES, 'UTF-8') ?>">
+          <div
+            class="hotel-row-card"
+            data-search="<?= htmlspecialchars($searchBlob, ENT_QUOTES, 'UTF-8') ?>"
+            data-has-active="<?= $activeCount > 0 ? '1' : '0' ?>"
+          >
             <div class="hotel-info">
               <div class="hotel-line-1">
-                <span class="hotel-name"><?= htmlspecialchars($nom, ENT_QUOTES, 'UTF-8') ?></span><?php if ($etoiles > 0): ?><span class="hotel-stars"><?= str_repeat('★', $etoiles) ?></span><?php endif; ?>
+                <span class="hotel-name"><?= htmlspecialchars($nom, ENT_QUOTES, 'UTF-8') ?></span>
+                <?php if ($etoiles > 0): ?>
+                  <span class="hotel-stars"><?= str_repeat('★', $etoiles) ?></span>
+                <?php endif; ?>
+                <?php if ($activeCount > 0): ?>
+                  <span class="hotel-offers-badge has-active" title="Offres actives pour cet hôtel">
+                    <?= $activeCount ?> active<?= $activeCount > 1 ? 's' : '' ?>
+                  </span>
+                <?php else: ?>
+                  <span class="hotel-offers-badge no-active">0 active</span>
+                <?php endif; ?>
               </div>
               <div class="hotel-line-2"><?= htmlspecialchars($addr, ENT_QUOTES, 'UTF-8') ?></div>
             </div>
@@ -773,12 +936,11 @@ $preselectedHotelId = isset($_GET['hotel_id']) ? (int) $_GET['hotel_id'] : 0;
             <button
               type="button"
               class="btn btn-publier-offre btn-open-offre-modal"
-              data-bs-toggle="modal"
-              data-bs-target="#modalPublierOffre"
               data-hotel-id="<?= $hid ?>"
               data-hotel-nom="<?= htmlspecialchars($nom, ENT_QUOTES, 'UTF-8') ?>"
               data-hotel-etoiles="<?= $etoiles ?>"
               data-hotel-adresse="<?= htmlspecialchars($addr, ENT_QUOTES, 'UTF-8') ?>"
+              data-hotel-offres="<?= $offresJson ?>"
             >publier une offre</button>
           </div>
         <?php endforeach; ?>
@@ -844,6 +1006,15 @@ $preselectedHotelId = isset($_GET['hotel_id']) ? (int) $_GET['hotel_id'] : 0;
               placeholder="Coller ici le lien vers la page de votre offre"
             >
           </div>
+
+          <!-- Aperçu des offres existantes -->
+          <div class="existing-offers-box" id="existingOffersBox">
+            <div class="existing-offers-title">
+              <span>Offres déjà enregistrées</span>
+              <span class="text-muted fw-normal" id="existingOffersCount">0</span>
+            </div>
+            <div class="existing-offers-list" id="existingOffersList"></div>
+          </div>
         </div>
         <div class="modal-footer justify-content-center">
           <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Annuler</button>
@@ -876,7 +1047,6 @@ $preselectedHotelId = isset($_GET['hotel_id']) ? (int) $_GET['hotel_id'] : 0;
       }
     }
 
-    // 2 secondes après l'ouverture : chevauchement partiel uniquement sur ce qui dépasse à gauche
     function enablePartialSearchOverlay() {
       const searchBox = document.getElementById('lavacheCaseSearch');
       if (searchBox) {
@@ -921,17 +1091,84 @@ $preselectedHotelId = isset($_GET['hotel_id']) ? (int) $_GET['hotel_id'] : 0;
     const modalEl = document.getElementById('modalPublierOffre');
     const bsModal = modalEl ? new bootstrap.Modal(modalEl) : null;
 
+    function renderExistingOffers(offres) {
+      const countEl = document.getElementById('existingOffersCount');
+      const listEl = document.getElementById('existingOffersList');
+      if (!countEl || !listEl) return;
+
+      listEl.innerHTML = '';
+      countEl.textContent = offres.length;
+
+      if (!offres.length) {
+        const empty = document.createElement('div');
+        empty.className = 'text-muted fst-italic';
+        empty.style.fontSize = '0.73rem';
+        empty.textContent = 'Aucune offre publiée pour cet hôtel.';
+        listEl.appendChild(empty);
+        return;
+      }
+
+      offres.forEach(function (off) {
+        const row = document.createElement('div');
+        row.className = 'existing-offer-item';
+
+        const left = document.createElement('div');
+        left.className = 'text-truncate';
+        const prixFmt = Number(off.prix || 0).toLocaleString('fr-FR', {
+          minimumFractionDigits: 2,
+          maximumFractionDigits: 2
+        });
+        left.textContent = `${off.type_chambre} — ${prixFmt} €`;
+
+        const right = document.createElement('div');
+        right.className = 'd-inline-flex align-items-center gap-1 flex-shrink-0';
+
+        if (off.url_offre) {
+          const link = document.createElement('a');
+          link.href = off.url_offre;
+          link.target = '_blank';
+          link.rel = 'noopener noreferrer';
+          link.className = 'text-primary';
+          link.title = 'Ouvrir le lien de l’offre';
+          link.innerHTML = '<i class="bi bi-box-arrow-up-right"></i>';
+          right.appendChild(link);
+        }
+
+        const badge = document.createElement('span');
+        const isActive = off.statut === 'active';
+        badge.className = 'existing-offer-status ' + (isActive ? 'active' : 'inactive');
+        badge.textContent = isActive ? 'Active' : 'Inactive';
+        right.appendChild(badge);
+
+        row.appendChild(left);
+        row.appendChild(right);
+        listEl.appendChild(row);
+      });
+    }
+
     function openOfferModalFromBtn(btn) {
       const nbEtoiles = parseInt(btn.getAttribute('data-hotel-etoiles') || '0', 10);
       const adresse = btn.getAttribute('data-hotel-adresse') || '';
+      let offres = [];
+      try {
+        offres = JSON.parse(btn.getAttribute('data-hotel-offres') || '[]');
+      } catch (e) {
+        offres = [];
+      }
+
       document.getElementById('offreHotelId').value = btn.getAttribute('data-hotel-id') || '';
       document.getElementById('offreHotelNom').textContent = btn.getAttribute('data-hotel-nom') || '';
       document.getElementById('offreHotelEtoiles').textContent = nbEtoiles > 0 ? '★'.repeat(nbEtoiles) : '';
       document.getElementById('offreHotelAdresse').textContent = adresse !== '' ? adresse : 'Adresse non renseignée';
       document.getElementById('type_chambre').selectedIndex = 0;
+      document.getElementById('prix').value = '';
+      document.getElementById('statut').value = 'active';
       document.getElementById('url_offre').value = '';
+
+      renderExistingOffers(offres);
+
       if (bsModal) bsModal.show();
-      setTimeout(() => document.getElementById('type_chambre').focus(), 200);
+      setTimeout(() => document.getElementById('type_chambre')?.focus(), 200);
     }
 
     document.querySelectorAll('.btn-open-offre-modal').forEach(function (btn) {
@@ -939,13 +1176,6 @@ $preselectedHotelId = isset($_GET['hotel_id']) ? (int) $_GET['hotel_id'] : 0;
         openOfferModalFromBtn(btn);
       });
     });
-
-    <?php if ($preselectedHotelId > 0): ?>
-    const targetBtn = document.querySelector('.btn-open-offre-modal[data-hotel-id="<?= $preselectedHotelId ?>"]');
-    if (targetBtn) {
-      openOfferModalFromBtn(targetBtn);
-    }
-    <?php endif; ?>
 
     // Alternance stricte : 5 hôtels visibles -> 1 pub -> 5 hôtels visibles -> 1 pub...
     function refreshAdsLayout() {
@@ -958,6 +1188,11 @@ $preselectedHotelId = isset($_GET['hotel_id']) ? (int) $_GET['hotel_id'] : 0;
       const emptyMsg = document.getElementById('noSearchResults');
       if (emptyMsg) {
         emptyMsg.classList.toggle('d-none', visibleRows.length > 0);
+      }
+
+      const countLabel = document.getElementById('visibleHotelsCount');
+      if (countLabel) {
+        countLabel.textContent = `${visibleRows.length} hôtel${visibleRows.length > 1 ? 's' : ''}`;
       }
 
       visibleRows.forEach((row, idx) => {
@@ -986,25 +1221,67 @@ $preselectedHotelId = isset($_GET['hotel_id']) ? (int) $_GET['hotel_id'] : 0;
         .trim();
     }
 
-    function applySearch() {
-      const q = normalize(document.getElementById('searchInput')?.value || '');
-      document.querySelectorAll('.hotel-row-card').forEach(card => {
-        const hay = normalize(card.dataset.search || '');
-        const ok = !q || q.split(' ').filter(Boolean).every(part => hay.includes(part));
-        card.classList.toggle('is-hidden', !ok);
+    let currentOfferFilter = 'all';
+
+    function filterHotelsList() {
+      const input = document.getElementById('searchInput');
+      const query = normalize(input ? input.value : '');
+      const terms = query ? query.split(' ') : [];
+      const cards = document.querySelectorAll('#hotelsOfferList .hotel-row-card');
+
+      cards.forEach(function (card) {
+        const hay = normalize(card.getAttribute('data-search') || '');
+        const hasActive = card.getAttribute('data-has-active') === '1';
+
+        const matchesText = terms.every(function (term) {
+          return hay.includes(term);
+        });
+
+        let matchesStatus = true;
+        if (currentOfferFilter === 'with-active') {
+          matchesStatus = hasActive;
+        } else if (currentOfferFilter === 'without-active') {
+          matchesStatus = !hasActive;
+        }
+
+        card.classList.toggle('is-hidden', !(matchesText && matchesStatus));
       });
+
       refreshAdsLayout();
     }
 
-    refreshAdsLayout();
+    document.querySelectorAll('.filter-pill').forEach(function (pill) {
+      pill.addEventListener('click', function () {
+        document.querySelectorAll('.filter-pill').forEach(p => p.classList.remove('active'));
+        pill.classList.add('active');
+        currentOfferFilter = pill.getAttribute('data-offer-filter') || 'all';
+        filterHotelsList();
+      });
+    });
 
-    document.getElementById('searchPlay')?.addEventListener('click', applySearch);
-    document.getElementById('searchInput')?.addEventListener('input', applySearch);
-    document.getElementById('searchInput')?.addEventListener('keydown', function (e) {
+    const searchInput = document.getElementById('searchInput');
+    const searchPlay = document.getElementById('searchPlay');
+
+    searchInput?.addEventListener('input', filterHotelsList);
+    searchInput?.addEventListener('keydown', function (e) {
       if (e.key === 'Enter') {
         e.preventDefault();
-        applySearch();
+        filterHotelsList();
       }
+    });
+    searchPlay?.addEventListener('click', function () {
+      filterHotelsList();
+      searchInput?.focus();
+    });
+
+    window.addEventListener('DOMContentLoaded', function () {
+      refreshAdsLayout();
+      <?php if ($preselectedHotelId > 0): ?>
+      const targetBtn = document.querySelector('.btn-open-offre-modal[data-hotel-id="<?= $preselectedHotelId ?>"]');
+      if (targetBtn) {
+        openOfferModalFromBtn(targetBtn);
+      }
+      <?php endif; ?>
     });
   </script>
 </body>

@@ -232,7 +232,7 @@ $shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' :
     .nav-live-sub {
       font-size: 1.04rem;
       font-weight: 400;
-      color: #0d6efd;
+      color: #dc3545;
       font-variant: small-caps;
       letter-spacing: 0.03em;
       white-space: nowrap;
@@ -901,7 +901,7 @@ $shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' :
 
           <div class="modal-actions">
             <a id="rDirectLink" href="#" target="_blank" rel="noopener" class="btn btn-reserver-direct">
-              <span>votre reservation est dirigé vers le site officiel de l'hotel. Continuer</span>
+              <span>Réserver en direct</span>
             </a>
 
             <div class="modal-contact-icons">
