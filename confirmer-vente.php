@@ -1,11 +1,15 @@
 <?php
 // =============================================
-// confirmer-vente.php - Vendue / Non vendue + 21 €
+// confirmer-vente.php - Vendue / Non vendue + 21 € (POST + CSRF)
 // =============================================
 
 require_once 'auth.php';
-requireRole('hotelier');
+requireRoles(['admin', 'hotelier']);
 require_once 'config.php';
+
+if (session_status() === PHP_SESSION_NONE) {
+    session_start();
+}
 
 function renderConfirmError(string $message, int $statusCode = 400): void
 {
@@ -44,8 +48,18 @@ function renderConfirmError(string $message, int $statusCode = 400): void
     exit;
 }
 
-$clic_id = intval($_GET['clic_id'] ?? 0);
-$action  = $_GET['action'] ?? '';
+if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
+    header('Location: mes-reservations.php');
+    exit;
+}
+
+$token = (string) ($_POST['csrf_token'] ?? '');
+if (empty($_SESSION['csrf_token']) || !hash_equals($_SESSION['csrf_token'], $token)) {
+    renderConfirmError('Session expirée. Rechargez la page et recommencez.', 403);
+}
+
+$clic_id = intval($_POST['clic_id'] ?? 0);
+$action  = (string) ($_POST['action'] ?? '');
 
 if ($clic_id <= 0 || !in_array($action, ['vendue', 'non_vendue'], true)) {
     renderConfirmError('Requête invalide.');
@@ -100,15 +114,16 @@ try {
         ");
         $stmt->execute([$clic['offre_id']]);
 
-        // 3. Commission 21 €
+        // 3. Commission 21 € x 1 nuit (une seule commission par offre : cle unique)
         $stmt = $pdo->prepare("
-            INSERT INTO commissions (clic_id, hotel_id, offre_id, montant, statut)
-            VALUES (?, ?, ?, 21.00, 'a_payer')
+            INSERT INTO commissions (clic_id, hotel_id, offre_id, montant, nuits, valide_par, statut)
+            VALUES (?, ?, ?, 21.00, 1, ?, 'a_payer')
         ");
         $stmt->execute([
             $clic_id,
             $clic['hotel_id'],
-            $clic['offre_id']
+            $clic['offre_id'],
+            $user_id
         ]);
     } else {
         // Non vendue
@@ -128,5 +143,11 @@ try {
     if ($pdo->inTransaction()) {
         $pdo->rollBack();
     }
-    renderConfirmError('Erreur : ' . $e->getMessage(), 500);
+    if ($e->getCode() === '23000') {
+        // Commission deja enregistree pour cette offre (double clic)
+        header('Location: mes-reservations.php?err=1');
+        exit;
+    }
+    error_log('confirmer-vente.php : ' . $e->getMessage());
+    renderConfirmError('Une erreur est survenue. Réessayez ou contactez l\'administrateur.', 500);
 }

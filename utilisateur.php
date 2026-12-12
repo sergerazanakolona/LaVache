@@ -2,7 +2,7 @@
 // =============================================
 // utilisateur.php
 // Splash vache.png + vache.mp3
-// Recherche souple : familial → Familiale
+// Recherche FULLTEXT : nom + adresse + ville + code_postal
 // Rythme dynamique : 5 hôtels visibles -> 1 pub
 // Redirection directe vers url_offre sans affichage dans la modale
 // =============================================
@@ -20,6 +20,8 @@ if ($userLabel === '' && $isLoggedIn) {
 }
 
 require_once 'config.php';
+require_once __DIR__ . '/offres-lib.php';
+$today = lavacheAujourdhui();
 
 if (empty($_SESSION['csrf_token'])) {
     $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
@@ -44,16 +46,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'reser
 
     $selectUrl = $hasUrlOffre ? "o.url_offre, h.url AS hotel_url" : "NULL AS url_offre, h.url AS hotel_url";
     $stmtRedir = $pdo->prepare("
-        SELECT {$selectUrl}
+        SELECT o.id AS offre_id, o.hotel_id, {$selectUrl}
         FROM offres o
         JOIN hotels h ON o.hotel_id = h.id
         WHERE o.id = :id AND o.statut = 'active'
+          AND DATE(o.created_at) = '{$today}'
         LIMIT 1
     ");
     $stmtRedir->execute([':id' => $offreId]);
     $rowOffre = $stmtRedir->fetch();
 
     if ($rowOffre) {
+        lavacheEnregistrerClic($pdo, (int) $rowOffre['offre_id'], (int) $rowOffre['hotel_id']);
         $cible = trim((string) ($rowOffre['url_offre'] ?? ''));
         if ($cible === '') {
             $cible = trim((string) ($rowOffre['hotel_url'] ?? ''));
@@ -70,14 +74,84 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'reser
     exit;
 }
 
-$sql = "SELECT o.*, h.nom, h.etoiles, h.adresse, h.code_postal, h.ville,
+// ---------- Recherche FULLTEXT ----------
+$search = trim((string) ($_GET['q'] ?? ''));
+$params = [];
+$whereSearch = '';
+$orderBy = 'o.created_at DESC';
+
+if ($search !== '') {
+    // Nettoyage + mode booléen avec préfixe *
+    $cleaned = preg_replace('/[^\p{L}\p{N}\s]/u', ' ', $search);
+    $cleaned = preg_replace('/\s+/', ' ', trim((string) $cleaned));
+    $words = array_filter(explode(' ', $cleaned), static function ($w) {
+        return mb_strlen($w) >= 1;
+    });
+
+    if (!empty($words)) {
+        $ftQuery = implode(' ', array_map(static function ($w) {
+            return '+' . $w . '*';
+        }, $words));
+
+        $whereSearch = " AND (
+            MATCH(h.nom, h.adresse, h.ville, h.code_postal) AGAINST (:ft IN BOOLEAN MODE)
+            OR h.code_postal LIKE :cp
+            OR h.ville LIKE :ville
+            OR h.nom LIKE :nom
+            OR h.adresse LIKE :adresse
+        )";
+        $params[':ft']      = $ftQuery;
+        $params[':cp']      = $search . '%';
+        $params[':ville']   = '%' . $search . '%';
+        $params[':nom']     = '%' . $search . '%';
+        $params[':adresse'] = '%' . $search . '%';
+
+        $orderBy = "MATCH(h.nom, h.adresse, h.ville, h.code_postal) AGAINST (:ft_order IN BOOLEAN MODE) DESC, o.created_at DESC";
+        $params[':ft_order'] = $ftQuery;
+    }
+}
+
+$sql = "
+    SELECT o.*, h.nom, h.etoiles, h.adresse, h.code_postal, h.ville,
+           h.telephone, h.email, h.logo, h.url
+    FROM offres o
+    JOIN hotels h ON o.hotel_id = h.id
+    WHERE o.statut = 'active'
+    AND DATE(o.created_at) = '{$today}'
+    {$whereSearch}
+    ORDER BY {$orderBy}
+";
+
+try {
+    $stmt = $pdo->prepare($sql);
+    $stmt->execute($params);
+    $offres = $stmt->fetchAll();
+} catch (Throwable $e) {
+    // Fallback si l'index FULLTEXT n'existe pas encore
+    $sqlFallback = "
+        SELECT o.*, h.nom, h.etoiles, h.adresse, h.code_postal, h.ville,
                h.telephone, h.email, h.logo, h.url
         FROM offres o
         JOIN hotels h ON o.hotel_id = h.id
         WHERE o.statut = 'active'
-        ORDER BY o.created_at DESC";
-$stmt = $pdo->query($sql);
-$offres = $stmt->fetchAll();
+    AND DATE(o.created_at) = '{$today}'
+    ";
+    $paramsFallback = [];
+
+    if ($search !== '') {
+        $sqlFallback .= " AND (
+            h.nom LIKE :q1 OR h.adresse LIKE :q2 OR h.ville LIKE :q3 OR h.code_postal LIKE :q4
+        )";
+        for ($i = 1; $i <= 4; $i++) {
+            $paramsFallback[':q' . $i] = '%' . $search . '%';
+        }
+    }
+
+    $sqlFallback .= " ORDER BY o.created_at DESC";
+    $stmt = $pdo->prepare($sqlFallback);
+    $stmt->execute($paramsFallback);
+    $offres = $stmt->fetchAll();
+}
 
 $shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' : 'http')
            . '://' . ($_SERVER['HTTP_HOST'] ?? 'localhost')
@@ -106,12 +180,10 @@ $shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' :
       margin: 0;
     }
 
-    /* Masquer toute ancienne navbar résiduelle */
     body > nav.navbar:not(.lavache-navbar) {
       display: none !important;
     }
 
-    /* Navbar unifiée issue de lavache.php */
     .navbar.lavache-navbar {
       min-height: 66px;
       padding: max(0.55rem, env(safe-area-inset-top)) 1rem 0.55rem 1rem !important;
@@ -207,7 +279,6 @@ $shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' :
       z-index: 10;
     }
 
-    /* Champ de recherche intégré dans le navbar */
     .case-search {
       display: inline-flex;
       flex-wrap: nowrap;
@@ -222,9 +293,9 @@ $shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' :
       position: relative;
       z-index: 10;
       transition: width 0.25s ease, box-shadow 0.25s ease, background-color 0.25s ease;
+      margin: 0;
     }
 
-    /* Après 2s : passe partiellement au-dessus du texte à gauche uniquement pour la largeur qui dépasse */
     .case-search.is-partial-overlay {
       position: absolute;
       top: 50%;
@@ -285,7 +356,6 @@ $shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' :
       background: #157347;
     }
 
-    /* Bouton sandwich et menu flottant */
     .toolbar-menu-wrap {
       position: relative;
       flex-shrink: 0;
@@ -419,14 +489,12 @@ $shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' :
       white-space: nowrap;
     }
 
-    /* Conteneur principal */
     .wrap {
       max-width: var(--row-max);
       margin: 0 auto;
       padding: 0.65rem 0.85rem 0.85rem;
     }
 
-    /* Carte hôtel compacte SANS logo */
     .dash-row {
       display: grid;
       grid-template-columns: minmax(0, 1.4fr) auto auto;
@@ -443,7 +511,6 @@ $shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' :
     }
     .dash-row.is-hidden { display: none !important; }
 
-    /* Encadré publicitaire */
     .ad-row {
       background: #fff;
       border-radius: 1rem;
@@ -539,7 +606,6 @@ $shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' :
       text-align: center; color: #6c757d;
     }
 
-    /* Modale compacte avec date centrée + icônes Share, Call, Mail */
     .modal-compact .modal-dialog {
       max-width: 305px;
       margin: 0.75rem auto;
@@ -745,14 +811,16 @@ $shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' :
       </div>
 
       <div class="lavache-nav-right">
-        <div class="case-search" id="lavacheCaseSearch">
+        <form method="get" action="utilisateur.php" class="case-search" id="lavacheCaseSearch" role="search">
           <span class="search-loupe"><i class="bi bi-search"></i></span>
-          <input type="search" id="searchInput" class="filter-search"
-                 placeholder="Ville, CP, hôtel, chambre…" autocomplete="off">
-          <button type="button" class="search-play" id="searchPlay" title="Valider">
+          <input type="search" name="q" id="searchInput" class="filter-search"
+                 placeholder="Nom, adresse, ville, CP…"
+                 value="<?= htmlspecialchars($search, ENT_QUOTES, 'UTF-8') ?>"
+                 autocomplete="off">
+          <button type="submit" class="search-play" id="searchPlay" title="Rechercher">
             <i class="bi bi-play-fill"></i>
           </button>
-        </div>
+        </form>
 
         <div class="toolbar-menu-wrap" id="toolbarMenuWrap">
           <button type="button" class="toolbar-toggler" id="toolbarMenuToggle"
@@ -776,6 +844,7 @@ $shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' :
               <a href="ajouter-hotel.php" class="toolbar-submenu-link" role="menuitem">Ajouter un hôtel</a>
               <a href="admin-publier-offre.php" class="toolbar-submenu-link" role="menuitem">Publier une offre</a>
               <a href="admin_commissions.php" class="toolbar-submenu-link" role="menuitem">Commissions</a>
+              <a href="admin-valider-vente.php" class="toolbar-submenu-link" role="menuitem">Valider une vente</a>
             </div>
 
             <div class="toolbar-menu-divider"></div>
@@ -796,10 +865,15 @@ $shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' :
   </nav>
 
   <div class="wrap">
-    <!-- Liste des offres (les pubs sont injectées dynamiquement tous les 5 hôtels visibles) -->
     <div id="offersList">
       <?php if (empty($offres)): ?>
-        <div class="empty">Aucune offre disponible pour le moment.</div>
+        <div class="empty">
+          <?php if ($search !== ''): ?>
+            Aucune offre ne correspond à « <?= htmlspecialchars($search, ENT_QUOTES, 'UTF-8') ?> ».
+          <?php else: ?>
+            Aucune offre disponible pour le moment.
+          <?php endif; ?>
+        </div>
       <?php else: ?>
         <?php foreach ($offres as $index => $o): ?>
           <?php
@@ -819,15 +893,18 @@ $shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' :
                 $addrLine .= ($addrLine !== '' ? ', ' : '') . trim($cp . ' ' . $ville);
             }
 
-            $codePromo = 'LAVACHE-' . strtoupper(substr(md5((string) ($o['id'] ?? $index)), 0, 6));
+            $searchText = trim($nom . ' ' . $adr . ' ' . $cp . ' ' . $ville);
+
+            $codePromo = (string) ($o['code_suivi'] ?? '');
             $shareText = "Offre LaVache : {$nom} — {$type} à " . number_format($prix, 2, ',', ' ') . " €";
             $shareUrl  = $shareBase . '?offre=' . urlencode((string) ($o['id'] ?? $index));
             $waLink    = 'https://wa.me/?text=' . urlencode($shareText . ' ' . $shareUrl);
             $telLink   = $tel !== '' ? 'tel:' . $tel : '';
             $mailLink  = $email !== '' ? 'mailto:' . $email . '?subject=' . rawurlencode("Demande de réservation - {$nom}") : '';
-            $searchBlob = mb_strtolower(trim($nom . ' ' . $adr . ' ' . $cp . ' ' . $ville . ' ' . $type), 'UTF-8');
           ?>
-          <div class="dash-row" data-search="<?= htmlspecialchars($searchBlob, ENT_QUOTES, 'UTF-8') ?>">
+          <div class="dash-row"
+               data-city="<?= htmlspecialchars(mb_strtolower($ville, 'UTF-8'), ENT_QUOTES, 'UTF-8') ?>"
+               data-search="<?= htmlspecialchars(mb_strtolower($searchText, 'UTF-8'), ENT_QUOTES, 'UTF-8') ?>">
             <div class="col-left">
               <div class="hotel-info">
                 <div class="hotel-line-1">
@@ -901,7 +978,6 @@ $shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' :
             </div>
           </div>
         <?php endforeach; ?>
-        <div id="noSearchResults" class="empty d-none">Aucune offre ne correspond à votre recherche.</div>
       <?php endif; ?>
     </div>
   </div>
@@ -957,7 +1033,6 @@ $shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' :
 
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
   <script>
-    // Formatage de la date française : "Mercredi 2 décembre | 23:48:09"
     function getFormattedFrenchDateTime() {
       const now = new Date();
       const dateStr = now.toLocaleDateString('fr-FR', {
@@ -978,21 +1053,12 @@ $shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' :
     function updateClocks() {
       const formatted = getFormattedFrenchDateTime();
       const navDateEl = document.getElementById('navDateLine');
-      if (navDateEl) navDateEl.textContent = formatted;
-
-      const modalEl = document.getElementById('modalBooking');
-      const mDateEl = document.getElementById('mDate');
-      if (modalEl && modalEl.classList.contains('show') && mDateEl) {
-        mDateEl.textContent = formatted;
+      if (navDateEl) {
+        navDateEl.textContent = formatted;
       }
-    }
-
-    // 2 secondes après l'ouverture : chevauchement partiel uniquement sur ce qui dépasse à gauche
-    function enablePartialSearchOverlay() {
-      const searchBox = document.getElementById('lavacheCaseSearch');
-      if (searchBox) {
-        searchBox.classList.add('is-partial-overlay');
-        syncNavHeight();
+      const modalDateEl = document.getElementById('mDate');
+      if (modalDateEl) {
+        modalDateEl.textContent = formatted;
       }
     }
 
@@ -1001,7 +1067,6 @@ $shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' :
     setInterval(updateClocks, 1000);
     window.addEventListener('resize', syncNavHeight);
 
-    // Splash + audio + activation du chevauchement partiel après 2 secondes
     window.addEventListener('load', function () {
       const splash = document.getElementById('splash');
       const audio = document.getElementById('vacheAudio');
@@ -1009,12 +1074,10 @@ $shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' :
         audio.play().catch(function () {});
       }
       setTimeout(function () {
-        if (splash) splash.classList.add('hide');
-      }, 1500);
-      setTimeout(enablePartialSearchOverlay, 2000);
+        splash?.classList.add('hide');
+      }, 1600);
     });
 
-    // Menu flottant + sous-menu Admin
     const menuToggle = document.getElementById('toolbarMenuToggle');
     const menuPanel = document.getElementById('toolbarMenuPanel');
     const adminToggle = document.getElementById('adminSubmenuToggle');
@@ -1022,14 +1085,16 @@ $shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' :
 
     menuToggle?.addEventListener('click', function (e) {
       e.stopPropagation();
-      const isOpen = menuPanel.classList.toggle('is-open');
-      menuToggle.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+      const open = !menuPanel?.classList.contains('is-open');
+      menuPanel?.classList.toggle('is-open', open);
+      menuToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
     });
 
     adminToggle?.addEventListener('click', function (e) {
       e.stopPropagation();
-      const isOpen = adminSubmenu.classList.toggle('is-open');
-      adminToggle.setAttribute('aria-expanded', isOpen ? 'true' : 'false');
+      const open = !adminSubmenu?.classList.contains('is-open');
+      adminSubmenu?.classList.toggle('is-open', open);
+      adminToggle.setAttribute('aria-expanded', open ? 'true' : 'false');
     });
 
     document.addEventListener('click', function (e) {
@@ -1039,99 +1104,75 @@ $shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' :
       }
     });
 
-    // Remplissage de la modale sans exposer l'URL de redirection
     document.querySelectorAll('.btn-open-booking').forEach(function (btn) {
       btn.addEventListener('click', function () {
-        const etoiles = parseInt(btn.getAttribute('data-etoiles') || '0', 10);
+        const nbEtoiles = parseInt(btn.getAttribute('data-etoiles') || '0', 10);
         const tel = btn.getAttribute('data-tel') || '';
         const mail = btn.getAttribute('data-mail') || '';
-        const share = btn.getAttribute('data-share') || '#';
 
-        document.getElementById('mOffreId').value = btn.getAttribute('data-offre-id') || '';
         document.getElementById('mDate').textContent = getFormattedFrenchDateTime();
+        document.getElementById('mOffreId').value = btn.getAttribute('data-offre-id') || '';
         document.getElementById('mHotel').textContent = btn.getAttribute('data-hotel') || '';
-        document.getElementById('mStars').textContent = etoiles > 0 ? '★'.repeat(etoiles) : '';
+        document.getElementById('mStars').textContent = nbEtoiles > 0 ? '★'.repeat(nbEtoiles) : '';
         document.getElementById('mAddr').textContent = btn.getAttribute('data-addr') || '';
         document.getElementById('mType').textContent = btn.getAttribute('data-type') || '';
         document.getElementById('mPrice').textContent = btn.getAttribute('data-price') || '';
         document.getElementById('mCode').textContent = btn.getAttribute('data-code') || '';
-
-        const shareEl = document.getElementById('mShareLink');
-        if (shareEl) shareEl.href = share;
+        document.getElementById('mShareLink').setAttribute('href', btn.getAttribute('data-share') || '#');
 
         const callEl = document.getElementById('mCallLink');
-        if (callEl) {
-          callEl.href = tel !== '' ? tel : '#';
-          callEl.classList.toggle('is-off', tel === '');
+        if (tel !== '') {
+          callEl.setAttribute('href', tel);
+          callEl.classList.remove('is-off');
+        } else {
+          callEl.setAttribute('href', '#');
+          callEl.classList.add('is-off');
         }
 
         const mailEl = document.getElementById('mMailLink');
-        if (mailEl) {
-          mailEl.href = mail !== '' ? mail : '#';
-          mailEl.classList.toggle('is-off', mail === '');
+        if (mail !== '') {
+          mailEl.setAttribute('href', mail);
+          mailEl.classList.remove('is-off');
+        } else {
+          mailEl.setAttribute('href', '#');
+          mailEl.classList.add('is-off');
         }
       });
     });
 
-    // Alternance stricte : 5 hôtels visibles -> 1 pub -> 5 hôtels visibles -> 1 pub...
+    function createAdRow() {
+      const adRow = document.createElement('div');
+      adRow.className = 'ad-row';
+      const container = document.createElement('div');
+      container.className = 'ad-container';
+      const img = document.createElement('img');
+      img.src = 'pub.jpg';
+      img.alt = 'Publicité';
+      img.className = 'ad-image';
+      const badge = document.createElement('span');
+      badge.className = 'ad-badge';
+      badge.textContent = 'Pub';
+      container.appendChild(img);
+      container.appendChild(badge);
+      adRow.appendChild(container);
+      return adRow;
+    }
+
     function refreshAdsLayout() {
-      const list = document.getElementById('offersList');
-      if (!list) return;
+      document.querySelectorAll('#offersList .ad-row').forEach(ad => ad.remove());
 
-      list.querySelectorAll('.ad-row').forEach(ad => ad.remove());
+      const visibleRows = Array.from(document.querySelectorAll('#offersList .dash-row')).filter(
+        row => !row.classList.contains('is-hidden')
+      );
 
-      const visibleRows = Array.from(list.querySelectorAll('.dash-row:not(.is-hidden)'));
-      const emptyMsg = document.getElementById('noSearchResults');
-      if (emptyMsg) {
-        emptyMsg.classList.toggle('d-none', visibleRows.length > 0);
+      for (let i = 4; i < visibleRows.length - 1; i += 5) {
+        visibleRows[i].insertAdjacentElement('afterend', createAdRow());
       }
-
-      visibleRows.forEach((row, idx) => {
-        const position = idx + 1;
-        if (position % 5 === 0 && position < visibleRows.length) {
-          const adDiv = document.createElement('div');
-          adDiv.className = 'ad-row';
-          adDiv.innerHTML = `
-            <div class="ad-container">
-              <span class="ad-badge">Publicité</span>
-              <img src="pub.jpg" alt="Publicité" class="ad-image">
-            </div>
-          `;
-          row.insertAdjacentElement('afterend', adDiv);
-        }
-      });
     }
 
-    function normalize(str) {
-      return (str || '')
-        .toLowerCase()
-        .normalize('NFD')
-        .replace(/[\u0300-\u036f]/g, '')
-        .replace(/[^a-z0-9\s]/g, ' ')
-        .replace(/\s+/g, ' ')
-        .trim();
-    }
-
-    function applySearch() {
-      const q = normalize(document.getElementById('searchInput')?.value || '');
-      document.querySelectorAll('.dash-row').forEach(row => {
-        const hay = normalize(row.dataset.search || '');
-        const ok = !q || q.split(' ').filter(Boolean).every(part => hay.includes(part));
-        row.classList.toggle('is-hidden', !ok);
-      });
-      refreshAdsLayout();
-    }
-
+    // La recherche est gérée côté serveur (FULLTEXT + fallback LIKE).
+    // On conserve uniquement la mise en page des pubs.
     refreshAdsLayout();
-
-    document.getElementById('searchPlay')?.addEventListener('click', applySearch);
-    document.getElementById('searchInput')?.addEventListener('input', applySearch);
-    document.getElementById('searchInput')?.addEventListener('keydown', function (e) {
-      if (e.key === 'Enter') {
-        e.preventDefault();
-        applySearch();
-      }
-    });
   </script>
 </body>
 </html>

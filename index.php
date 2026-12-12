@@ -2,7 +2,8 @@
 // =============================================
 // index.php
 // Splash vache.png + vache.mp3 (synchronisés)
-// Recherche souple : familial → Familiale
+// Recherche FULLTEXT : nom + adresse + ville + code_postal (+ type_chambre en LIKE)
+// Offres du jour uniquement (DATE(created_at) = CURDATE())
 // Rythme dynamique : 5 hôtels visibles -> 1 pub
 // Redirection directe vers url_offre sans affichage dans la modale
 // =============================================
@@ -24,6 +25,8 @@ $configPath = file_exists(__DIR__ . '/../../config.php')
     ? __DIR__ . '/../../config.php'
     : __DIR__ . '/config.php';
 require_once $configPath;
+require_once __DIR__ . '/offres-lib.php';
+$today = lavacheAujourdhui();
 
 if (empty($_SESSION['csrf_token'])) {
     $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
@@ -46,20 +49,21 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'reser
         exit;
     }
 
-   $selectUrl = $hasUrlOffre ? "o.url_offre, h.url AS hotel_url" : "NULL AS url_offre, h.url AS hotel_url";
+    $selectUrl = $hasUrlOffre ? "o.url_offre, h.url AS hotel_url" : "NULL AS url_offre, h.url AS hotel_url";
     $stmtRedir = $pdo->prepare("
-        SELECT {$selectUrl}
+        SELECT o.id AS offre_id, o.hotel_id, {$selectUrl}
         FROM offres o
         JOIN hotels h ON o.hotel_id = h.id
         WHERE o.id = :id
           AND o.statut = 'active'
-          AND DATE(o.created_at) = CURDATE()
+          AND DATE(o.created_at) = '{$today}'
         LIMIT 1
     ");
     $stmtRedir->execute([':id' => $offreId]);
     $rowOffre = $stmtRedir->fetch();
 
     if ($rowOffre) {
+        lavacheEnregistrerClic($pdo, (int) $rowOffre['offre_id'], (int) $rowOffre['hotel_id']);
         $cible = trim((string) ($rowOffre['url_offre'] ?? ''));
         if ($cible === '') {
             $cible = trim((string) ($rowOffre['hotel_url'] ?? ''));
@@ -72,26 +76,98 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'reser
         }
     }
 
- header('Location: index.php', true, 302);
+    header('Location: index.php', true, 302);
     exit;
 }
 
-// REMPLACEZ L'ANCIEN BLOC PAR CELUI-CI :
-$sql = "SELECT o.*, h.nom, h.etoiles, h.adresse, h.code_postal, h.ville,
+// ---------- Recherche FULLTEXT (nom + adresse + ville + code_postal) ----------
+$search = trim((string) ($_GET['q'] ?? ''));
+$params = [];
+$whereSearch = '';
+$orderBy = 'o.created_at DESC';
+
+if ($search !== '') {
+    $cleaned = preg_replace('/[^\p{L}\p{N}\s]/u', ' ', $search);
+    $cleaned = preg_replace('/\s+/', ' ', trim((string) $cleaned));
+    $words = array_filter(explode(' ', $cleaned), static function ($w) {
+        return mb_strlen($w) >= 1;
+    });
+
+    if (!empty($words)) {
+        $ftQuery = implode(' ', array_map(static function ($w) {
+            return '+' . $w . '*';
+        }, $words));
+
+        $whereSearch = " AND (
+            MATCH(h.nom, h.adresse, h.ville, h.code_postal) AGAINST (:ft IN BOOLEAN MODE)
+            OR h.code_postal LIKE :cp
+            OR h.ville LIKE :ville
+            OR h.nom LIKE :nom
+            OR h.adresse LIKE :adresse
+            OR o.type_chambre LIKE :type
+        )";
+        $params[':ft']      = $ftQuery;
+        $params[':cp']      = $search . '%';
+        $params[':ville']   = '%' . $search . '%';
+        $params[':nom']     = '%' . $search . '%';
+        $params[':adresse'] = '%' . $search . '%';
+        $params[':type']    = '%' . $search . '%';
+
+        $orderBy = "MATCH(h.nom, h.adresse, h.ville, h.code_postal) AGAINST (:ft_order IN BOOLEAN MODE) DESC, o.created_at DESC";
+        $params[':ft_order'] = $ftQuery;
+    }
+}
+
+$sql = "
+    SELECT o.*, h.nom, h.etoiles, h.adresse, h.code_postal, h.ville,
+           h.telephone, h.email, h.logo, h.url
+    FROM offres o
+    JOIN hotels h ON o.hotel_id = h.id
+    WHERE o.statut = 'active'
+      AND DATE(o.created_at) = '{$today}'
+      {$whereSearch}
+    ORDER BY {$orderBy}
+";
+
+try {
+    $stmt = $pdo->prepare($sql);
+    $stmt->execute($params);
+    $offres = $stmt->fetchAll();
+} catch (Throwable $e) {
+    // Fallback si l'index FULLTEXT n'existe pas encore
+    $sqlFallback = "
+        SELECT o.*, h.nom, h.etoiles, h.adresse, h.code_postal, h.ville,
                h.telephone, h.email, h.logo, h.url
         FROM offres o
         JOIN hotels h ON o.hotel_id = h.id
         WHERE o.statut = 'active'
-          AND DATE(o.created_at) = CURDATE()
-        ORDER BY o.created_at DESC";
-$stmt = $pdo->query($sql);
-$offres = $stmt->fetchAll();
+          AND DATE(o.created_at) = '{$today}'
+    ";
+    $paramsFallback = [];
+
+    if ($search !== '') {
+        $sqlFallback .= " AND (
+            h.nom LIKE :q1
+            OR h.adresse LIKE :q2
+            OR h.ville LIKE :q3
+            OR h.code_postal LIKE :q4
+            OR o.type_chambre LIKE :q5
+        )";
+        for ($i = 1; $i <= 5; $i++) {
+            $paramsFallback[':q' . $i] = '%' . $search . '%';
+        }
+    }
+
+    $sqlFallback .= " ORDER BY o.created_at DESC";
+    $stmt = $pdo->prepare($sqlFallback);
+    $stmt->execute($paramsFallback);
+    $offres = $stmt->fetchAll();
+}
 
 $shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' : 'http')
            . '://' . ($_SERVER['HTTP_HOST'] ?? 'localhost')
            . '/lavache/utilisateur.php';
 ?>
-
 <!DOCTYPE html>
 <html lang="fr">
 <head>
@@ -255,6 +331,7 @@ $shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' :
       position: relative;
       z-index: 10;
       transition: width 0.25s ease, box-shadow 0.25s ease, background-color 0.25s ease;
+      margin: 0;
     }
 
     .case-search.is-partial-overlay {
@@ -646,14 +723,16 @@ $shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' :
       </div>
 
       <div class="lavache-nav-right">
-        <div class="case-search" id="lavacheCaseSearch">
+        <form method="get" action="index.php" class="case-search" id="lavacheCaseSearch" role="search">
           <span class="search-loupe"><i class="bi bi-search"></i></span>
-          <input type="search" id="searchInput" class="filter-search"
-                 placeholder="Ville, CP, hôtel, chambre…" autocomplete="off">
-          <button type="button" class="search-play" id="searchPlay" title="Valider">
+          <input type="search" name="q" id="searchInput" class="filter-search"
+                 placeholder="Nom, adresse, ville, CP, chambre…"
+                 value="<?= htmlspecialchars($search, ENT_QUOTES, 'UTF-8') ?>"
+                 autocomplete="off">
+          <button type="submit" class="search-play" id="searchPlay" title="Rechercher">
             <i class="bi bi-play-fill"></i>
           </button>
-        </div>
+        </form>
       </div>
     </div>
   </nav>
@@ -661,7 +740,13 @@ $shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' :
   <div class="wrap">
     <div id="offersList">
       <?php if (empty($offres)): ?>
-        <div class="empty">Aucune offre disponible pour le moment.</div>
+        <div class="empty">
+          <?php if ($search !== ''): ?>
+            Aucune offre ne correspond à « <?= htmlspecialchars($search, ENT_QUOTES, 'UTF-8') ?> ».
+          <?php else: ?>
+            Aucune offre disponible pour le moment.
+          <?php endif; ?>
+        </div>
       <?php else: ?>
         <?php foreach ($offres as $index => $o): ?>
           <?php
@@ -681,13 +766,14 @@ $shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' :
                 $addrLine .= ($addrLine !== '' ? ', ' : '') . trim($cp . ' ' . $ville);
             }
 
-            $codePromo = 'LAVACHE-' . strtoupper(substr(md5((string) ($o['id'] ?? $index)), 0, 6));
+            $searchBlob = mb_strtolower(trim($nom . ' ' . $adr . ' ' . $cp . ' ' . $ville . ' ' . $type), 'UTF-8');
+
+            $codePromo = (string) ($o['code_suivi'] ?? '');
             $shareText = "Offre LaVache : {$nom} — {$type} à " . number_format($prix, 2, ',', ' ') . " €";
             $shareUrl  = $shareBase . '?offre=' . urlencode((string) ($o['id'] ?? $index));
             $waLink    = 'https://wa.me/?text=' . urlencode($shareText . ' ' . $shareUrl);
             $telLink   = $tel !== '' ? 'tel:' . $tel : '';
             $mailLink  = $email !== '' ? 'mailto:' . $email . '?subject=' . rawurlencode("Demande de réservation - {$nom}") : '';
-            $searchBlob = mb_strtolower(trim($nom . ' ' . $adr . ' ' . $cp . ' ' . $ville . ' ' . $type), 'UTF-8');
           ?>
           <div class="dash-row" data-search="<?= htmlspecialchars($searchBlob, ENT_QUOTES, 'UTF-8') ?>">
             <div class="col-left">
@@ -763,7 +849,6 @@ $shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' :
             </div>
           </div>
         <?php endforeach; ?>
-        <div id="noSearchResults" class="empty d-none">Aucune offre ne correspond à votre recherche.</div>
       <?php endif; ?>
     </div>
   </div>
@@ -835,9 +920,6 @@ $shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' :
       document.documentElement.style.setProperty('--nav-height', nav.offsetHeight + 'px');
     }
 
-   syncNavHeight();
-
-    // REMPLACEZ VOTRE ANCIENNE FONCTION updateClocks() PAR CE BLOC :
     let lastDayKey = new Date().toISOString().slice(0, 10);
 
     function checkMidnightExpiration() {
@@ -863,10 +945,6 @@ $shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' :
       }
       checkMidnightExpiration();
     }
-
-    updateClocks();
-    setInterval(updateClocks, 1000);
-    window.addEventListener('resize', syncNavHeight);
 
     syncNavHeight();
     updateClocks();
@@ -1002,49 +1080,8 @@ $shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' :
       }
     }
 
-    function normalize(str) {
-      return (str || '')
-        .toLowerCase()
-        .normalize('NFD')
-        .replace(/[\u0300-\u036f]/g, '')
-        .replace(/[^a-z0-9\s]/g, ' ')
-        .replace(/\s+/g, ' ')
-        .trim()
-        .split(' ')
-        .map(w => w.replace(/(ale|aux|es|s)$/i, ''))
-        .join(' ');
-    }
-
-    function applySearch() {
-      const q = normalize(document.getElementById('searchInput')?.value || '');
-      const terms = q ? q.split(' ').filter(Boolean) : [];
-      const cards = Array.from(document.querySelectorAll('#offersList .dash-row'));
-      let visibleCount = 0;
-
-      cards.forEach(card => {
-        const hay = normalize(card.dataset.search || '');
-        const ok = terms.length === 0 || terms.every(part => hay.includes(part));
-        card.classList.toggle('is-hidden', !ok);
-        if (ok) visibleCount += 1;
-      });
-
-      const emptyEl = document.getElementById('noSearchResults');
-      if (emptyEl) {
-        emptyEl.classList.toggle('d-none', !(cards.length > 0 && visibleCount === 0));
-      }
-
-      refreshAdsLayout();
-    }
-
-    document.getElementById('searchPlay')?.addEventListener('click', applySearch);
-    document.getElementById('searchInput')?.addEventListener('input', applySearch);
-    document.getElementById('searchInput')?.addEventListener('keydown', function (e) {
-      if (e.key === 'Enter') {
-        e.preventDefault();
-        applySearch();
-      }
-    });
-
+    // Recherche gérée côté serveur (FULLTEXT + LIKE).
+    // On conserve uniquement la mise en page des pubs.
     refreshAdsLayout();
   </script>
 </body>

@@ -15,6 +15,10 @@ if (session_status() === PHP_SESSION_NONE) {
     session_start();
 }
 
+if (empty($_SESSION['csrf_token'])) {
+    $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
+}
+
 $isLoggedIn = !empty($_SESSION['user_id']);
 $userRole   = strtolower((string) ($_SESSION['user_role'] ?? $_SESSION['role'] ?? ''));
 $isAdmin    = function_exists('isAdmin') ? (bool) isAdmin() : ($userRole === 'admin');
@@ -29,7 +33,9 @@ $adminView = $isAdmin;
 if ($adminView) {
     $mesHotels = $pdo->query("SELECT id, nom FROM hotels ORDER BY nom ASC")->fetchAll();
     $sql = "
-        SELECT c.*, o.type_chambre, o.prix, h.nom AS hotel_nom, h.*
+        SELECT c.id AS clic_id, c.offre_id, c.hotel_id, c.statut, c.created_at,
+               o.type_chambre, o.prix,
+               h.nom AS hotel_nom, h.etoiles, h.adresse, h.code_postal, h.ville
         FROM clics_reservation c
         JOIN offres o ON c.offre_id = o.id
         JOIN hotels h ON c.hotel_id = h.id
@@ -47,7 +53,9 @@ if ($adminView) {
     } else {
         $placeholders = implode(',', array_fill(0, count($hotel_ids), '?'));
         $sql = "
-            SELECT c.*, o.type_chambre, o.prix, h.nom AS hotel_nom, h.*
+            SELECT c.id AS clic_id, c.offre_id, c.hotel_id, c.statut, c.created_at,
+               o.type_chambre, o.prix,
+               h.nom AS hotel_nom, h.etoiles, h.adresse, h.code_postal, h.ville
             FROM clics_reservation c
             JOIN offres o ON c.offre_id = o.id
             JOIN hotels h ON c.hotel_id = h.id
@@ -873,6 +881,7 @@ function renderStatutBadge(string $label, string $colorClass): string
               <a href="ajouter-hotel.php" class="toolbar-submenu-link" role="menuitem">Ajouter un hôtel</a>
               <a href="admin-publier-offre.php" class="toolbar-submenu-link" role="menuitem">Publier une offre</a>
               <a href="admin_commissions.php" class="toolbar-submenu-link" role="menuitem">Commissions</a>
+              <a href="admin-valider-vente.php" class="toolbar-submenu-link" role="menuitem">Valider une vente</a>
             </div>
 
             <div class="toolbar-menu-divider"></div>
@@ -893,6 +902,9 @@ function renderStatutBadge(string $label, string $colorClass): string
   </nav>
 
   <div class="wrap">
+    <?php if (isset($_GET['err'])): ?>
+      <div class="alert alert-warning py-2">Action impossible : clic déjà traité ou demande invalide.</div>
+    <?php endif; ?>
     <?php if (isset($_GET['ok'])): ?>
       <div class="alert alert-success py-2">Mise à jour effectuée.</div>
     <?php endif; ?>
@@ -956,19 +968,22 @@ function renderStatutBadge(string $label, string $colorClass): string
 
             <div class="actions">
               <?php if ($isAttente): ?>
-                <a href="confirmer-vente.php?clic_id=<?= (int) $c['id'] ?>&amp;action=vendue"
-                   class="btn btn-sm btn-success btn-action-compact"
-                   onclick="return confirm('Confirmer que cette chambre a été vendue via LaVache ?');">
-                  Vendue
-                </a>
-                <a href="confirmer-vente.php?clic_id=<?= (int) $c['id'] ?>&amp;action=non_vendue"
-                   class="btn btn-sm btn-outline-secondary btn-action-compact"
-                   onclick="return confirm('Marquer comme non vendue ?');">
-                  <span class="non-vendue-ligne">
-                    <span>Non</span>
-                    <span>vendue</span>
-                  </span>
-                </a>
+                <form method="post" action="confirmer-vente.php" class="m-0"
+                      onsubmit="return confirm('Confirmer que cette chambre a été vendue via LaVache ?');">
+                  <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($_SESSION['csrf_token'], ENT_QUOTES, 'UTF-8') ?>">
+                  <input type="hidden" name="clic_id" value="<?= (int) $c['clic_id'] ?>">
+                  <input type="hidden" name="action" value="vendue">
+                  <button type="submit" class="btn btn-sm btn-success btn-action-compact w-100">Vendue</button>
+                </form>
+                <form method="post" action="confirmer-vente.php" class="m-0"
+                      onsubmit="return confirm('Marquer comme non vendue ?');">
+                  <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($_SESSION['csrf_token'], ENT_QUOTES, 'UTF-8') ?>">
+                  <input type="hidden" name="clic_id" value="<?= (int) $c['clic_id'] ?>">
+                  <input type="hidden" name="action" value="non_vendue">
+                  <button type="submit" class="btn btn-sm btn-outline-secondary btn-action-compact w-100">
+                    <span class="non-vendue-ligne"><span>Non</span><span>vendue</span></span>
+                  </button>
+                </form>
               <?php endif; ?>
             </div>
           </div>

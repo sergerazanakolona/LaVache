@@ -1,12 +1,12 @@
 <?php
-require_once 'auth.php';
-requireRoles(['admin', 'hotelier']);
+require_once __DIR__ . '/offres-lib.php';
 
 // Chargement de config.php (compatible depuis lavache/hotels/hotels.php ou la racine)
 $configPath = file_exists(__DIR__ . '/../../config.php')
     ? __DIR__ . '/../../config.php'
     : __DIR__ . '/config.php';
 require_once $configPath;
+$today = lavacheAujourdhui();
 
 if (session_status() === PHP_SESSION_NONE) {
     session_start();
@@ -27,19 +27,7 @@ if (empty($_SESSION['csrf_token'])) {
 $flashMessage = null;
 $flashType = 'success';
 
-$typesChambreAutorises = ['Simple', 'Double', 'Triple', 'Familliale', 'Suite'];
-
-// Détection dynamique des colonnes optionnelles sur `offres` et `hotels`
-$offreColumns = [];
-try {
-    $colStmt = $pdo->query("SHOW COLUMNS FROM offres");
-    foreach ($colStmt->fetchAll() as $col) {
-        $offreColumns[$col['Field']] = true;
-    }
-} catch (Throwable $e) {
-    $offreColumns = ['hotel_id' => true, 'type_chambre' => true, 'prix' => true, 'statut' => true];
-}
-
+// Détection des colonnes de `hotels`
 $hotelColumns = [];
 try {
     $hColStmt = $pdo->query("SHOW COLUMNS FROM hotels");
@@ -52,73 +40,38 @@ try {
 
 function cleanHotelText(string $text): string
 {
-    $cleaned = preg_replace('/\bdouble\b|300\s*(?:,\s*00)?\s*€?|\b300\b/iu', ' ', $text);
-    $cleaned = preg_replace('/\s*,\s*,/', ',', (string) $cleaned);
-    $cleaned = preg_replace('/\s+/', ' ', (string) $cleaned);
-    return trim((string) $cleaned, " \t\n\r\0\x0B,");
-}
-
-// Traitement de la publication d'une offre depuis le pop-up
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'publier_offre') {
-    $token = $_POST['csrf_token'] ?? '';
-    if (!hash_equals($_SESSION['csrf_token'], $token)) {
-        $flashMessage = "Jeton de sécurité invalide. Veuillez réessayer.";
-        $flashType = 'danger';
-    } else {
-        $hotelId     = isset($_POST['hotel_id']) ? (int) $_POST['hotel_id'] : 0;
-        $typeChambre = trim((string) ($_POST['type_chambre'] ?? ''));
-        $prixRaw     = str_replace(',', '.', trim((string) ($_POST['prix'] ?? '0')));
-        $prix        = (float) $prixRaw;
-        $statut      = ($_POST['statut'] ?? 'active') === 'inactive' ? 'inactive' : 'active';
-
-        $stmtHotel = $pdo->prepare("SELECT id, nom FROM hotels WHERE id = :id LIMIT 1");
-        $stmtHotel->execute([':id' => $hotelId]);
-        $hotelCible = $stmtHotel->fetch();
-
-        if (!$hotelCible) {
-            $flashMessage = "Hôtel introuvable.";
-            $flashType = 'danger';
-        } elseif (!in_array($typeChambre, $typesChambreAutorises, true) || $prix <= 0) {
-            $flashMessage = "Veuillez sélectionner un type de chambre valide et saisir un tarif supérieur à 0 €.";
-            $flashType = 'warning';
-        } else {
-            $fields = ['hotel_id', 'type_chambre', 'prix', 'statut'];
-            $placeholders = [':hotel_id', ':type_chambre', ':prix', ':statut'];
-            $params = [
-                ':hotel_id'     => $hotelId,
-                ':type_chambre' => $typeChambre,
-                ':prix'         => $prix,
-                ':statut'       => $statut,
-            ];
-
-            if (!empty($offreColumns['created_at'])) {
-                $fields[] = 'created_at';
-                $placeholders[] = 'NOW()';
-            }
-
-            $sqlInsert = "INSERT INTO offres (" . implode(', ', $fields) . ") VALUES (" . implode(', ', $placeholders) . ")";
-            $stmtInsert = $pdo->prepare($sqlInsert);
-            $stmtInsert->execute($params);
-
-            $flashMessage = "Offre <strong>" . htmlspecialchars($typeChambre, ENT_QUOTES, 'UTF-8') . "</strong> ("
-                . number_format($prix, 2, ',', ' ') . " €) publiée pour <strong>"
-                . htmlspecialchars(cleanHotelText((string) $hotelCible['nom']), ENT_QUOTES, 'UTF-8') . "</strong>.";
-        }
-    }
+    // Normalise seulement les espaces : le nom de l'hôtel n'est plus modifié.
+    return trim((string) preg_replace('/\s+/', ' ', $text));
 }
 
 // Récupération de la liste des hôtels
-$selectFields = ["id", "nom", "adresse", "code_postal", "ville"];
-$selectFields[] = !empty($hotelColumns['etoiles']) ? "etoiles" : "0 AS etoiles";
-$selectFields[] = !empty($hotelColumns['telephone']) ? "telephone" : "'' AS telephone";
-$selectFields[] = !empty($hotelColumns['email']) ? "email" : "'' AS email";
-$selectFields[] = !empty($hotelColumns['url']) ? "url" : "'' AS url";
+$search = trim((string) ($_GET['q'] ?? ''));
+$params = [':today' => $today];
+$where = '';
+if ($search !== '') {
+    $where = "WHERE (h.nom LIKE :q1 OR h.ville LIKE :q2 OR h.code_postal LIKE :q3 OR h.adresse LIKE :q4)";
+    foreach ([':q1', ':q2', ':q3', ':q4'] as $k) {
+        $params[$k] = '%' . $search . '%';
+    }
+}
 
-$hotels = $pdo->query("
-    SELECT " . implode(', ', $selectFields) . "
-    FROM hotels
-    ORDER BY nom ASC
-")->fetchAll();
+// Au plus 300 hôtels par page : les hôtels avec une offre du jour passent en premier.
+$stmtH = $pdo->prepare("
+    SELECT " . implode(', ', array_map(static fn($f) => 'h.' . $f, ["id", "nom", "adresse", "code_postal", "ville"])) . ",
+           " . (!empty($hotelColumns['etoiles']) ? "h.etoiles" : "0") . " AS etoiles,
+           " . (!empty($hotelColumns['telephone']) ? "h.telephone" : "''") . " AS telephone,
+           " . (!empty($hotelColumns['email']) ? "h.email" : "''") . " AS email,
+           " . (!empty($hotelColumns['url']) ? "h.url" : "''") . " AS url,
+           (SELECT o.id FROM offres o WHERE o.hotel_id = h.id AND o.statut = 'active' AND DATE(o.created_at) = :today ORDER BY o.id DESC LIMIT 1) AS offre_id,
+           (SELECT o.code_suivi FROM offres o WHERE o.hotel_id = h.id AND o.statut = 'active' AND DATE(o.created_at) = :today2 ORDER BY o.id DESC LIMIT 1) AS code_suivi
+    FROM hotels h
+    {$where}
+    ORDER BY (offre_id IS NULL) ASC, h.nom ASC
+    LIMIT 300
+");
+$params[':today2'] = $today;
+$stmtH->execute($params);
+$hotels = $stmtH->fetchAll();
 
 $shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' : 'http')
            . '://' . ($_SERVER['HTTP_HOST'] ?? 'localhost')
@@ -761,14 +714,15 @@ $shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' :
       </div>
 
       <div class="lavache-nav-right">
-        <div class="case-search" id="lavacheCaseSearch">
+        <form method="get" action="plus-hotels-rooms.php" class="case-search" id="lavacheCaseSearch" role="search">
           <span class="search-loupe"><i class="bi bi-search"></i></span>
-          <input type="search" id="searchInput" class="filter-search"
-                 placeholder="Hôtel, ville, CP…" autocomplete="off">
-          <button type="button" class="search-play" id="searchPlay" title="Rechercher">
+          <input type="search" name="q" id="searchInput" class="filter-search"
+                 placeholder="Hôtel, ville, CP…" autocomplete="off"
+                 value="<?= htmlspecialchars($search, ENT_QUOTES, 'UTF-8') ?>">
+          <button type="submit" class="search-play" id="searchPlay" title="Rechercher">
             <i class="bi bi-play-fill"></i>
           </button>
-        </div>
+        </form>
       </div>
     </div>
   </nav>
@@ -776,13 +730,6 @@ $shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' :
   <div class="lavache-bottom-line" aria-hidden="true"></div>
 
   <div class="page-wrap" id="lavacheMainContent">
-    <?php if ($flashMessage !== null): ?>
-      <div class="alert alert-<?= htmlspecialchars($flashType, ENT_QUOTES, 'UTF-8') ?> alert-dismissible fade show py-2 small" role="alert">
-        <?= $flashMessage ?>
-        <button type="button" class="btn-close" data-bs-dismiss="alert" aria-label="Fermer"></button>
-      </div>
-    <?php endif; ?>
-
     <?php if (empty($hotels)): ?>
       <div class="alert alert-info">Aucun hôtel disponible pour le moment.</div>
     <?php else: ?>
@@ -808,7 +755,12 @@ $shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' :
               ? $directUrl
               : ($shareBase . '?hotel=' . urlencode((string) $hid));
 
-          $codePromo = 'LAVACHE-' . strtoupper(substr(md5((string) ($hid !== 0 ? $hid : $index)), 0, 6));
+          $offreIdJour = (int) ($h['offre_id'] ?? 0);
+          $codePromo   = (string) ($h['code_suivi'] ?? '');
+          if ($offreIdJour > 0) {
+              // Passe par le suivi de clic (commission) quand une offre du jour existe
+              $safeDirectUrl = 'offres-voyageur.php?go=' . $offreIdJour;
+          }
           $shareText = "Hôtel LaVache : {$nom}";
           $waLink    = 'https://wa.me/?text=' . urlencode($shareText . ' ' . $safeDirectUrl);
           $telLink   = $tel !== '' ? 'tel:' . $tel : '';
@@ -923,59 +875,6 @@ $shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' :
     </div>
   </div>
 
-  <!-- Modale de publication d'offre -->
-  <div class="modal fade" id="modalPublierOffre" tabindex="-1" aria-labelledby="modalPublierOffreLabel" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered">
-      <form method="post" class="modal-content">
-        <div class="modal-header align-items-start">
-          <div>
-            <h5 class="modal-title mb-0" id="modalPublierOffreLabel">
-              <span id="offreHotelNom" class="text-danger" style="text-transform: lowercase; font-variant: small-caps;"></span>
-              <span id="offreHotelEtoiles" class="ms-1" style="color: #f59f00; font-size: 0.95rem;"></span>
-            </h5>
-            <div id="offreHotelAdresse" class="modal-hotel-address"></div>
-          </div>
-          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fermer"></button>
-        </div>
-        <div class="modal-body">
-          <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($_SESSION['csrf_token'], ENT_QUOTES, 'UTF-8') ?>">
-          <input type="hidden" name="action" value="publier_offre">
-          <input type="hidden" name="hotel_id" id="offreHotelId" value="">
-
-          <div class="mb-3">
-            <label for="type_chambre" class="form-label fw-semibold">Type de chambre *</label>
-            <select name="type_chambre" id="type_chambre" class="form-select" required>
-              <option value="">Choisir un type de chambre...</option>
-              <?php foreach ($typesChambreAutorises as $typeOpt): ?>
-                <option value="<?= htmlspecialchars($typeOpt, ENT_QUOTES, 'UTF-8') ?>">
-                  <?= htmlspecialchars($typeOpt, ENT_QUOTES, 'UTF-8') ?>
-                </option>
-              <?php endforeach; ?>
-            </select>
-          </div>
-
-          <div class="row g-2">
-            <div class="col-sm-6">
-              <label for="prix" class="form-label fw-semibold">Tarif (€) *</label>
-              <input type="number" step="0.01" min="1" name="prix" id="prix" class="form-control" placeholder="Ex. 85.00" required>
-            </div>
-            <div class="col-sm-6">
-              <label for="statut" class="form-label fw-semibold">Statut</label>
-              <select name="statut" id="statut" class="form-select">
-                <option value="active" selected>Active</option>
-                <option value="inactive">Inactive</option>
-              </select>
-            </div>
-          </div>
-        </div>
-        <div class="modal-footer">
-          <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Annuler</button>
-          <button type="submit" class="btn btn-success">Publier une offre</button>
-        </div>
-      </form>
-    </div>
-  </div>
-
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
   <script>
     function getFormattedFrenchDateTime() {
@@ -1041,6 +940,8 @@ $shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' :
         document.getElementById('rDirectLink').setAttribute('href', url);
         document.getElementById('rShareLink').setAttribute('href', share);
         document.getElementById('rHotelCode').textContent = code;
+        const codeBox = document.getElementById('rHotelCode').closest('.modal-code');
+        if (codeBox) { codeBox.style.display = code !== '' ? 'inline-block' : 'none'; }
 
         const callEl = document.getElementById('rCallLink');
         if (tel !== '') {
@@ -1115,15 +1016,6 @@ $shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' :
 
       refreshAdsLayout();
     }
-
-    document.getElementById('searchPlay')?.addEventListener('click', applySearch);
-    document.getElementById('searchInput')?.addEventListener('input', applySearch);
-    document.getElementById('searchInput')?.addEventListener('keydown', function (e) {
-      if (e.key === 'Enter') {
-        e.preventDefault();
-        applySearch();
-      }
-    });
 
     refreshAdsLayout();
   </script>

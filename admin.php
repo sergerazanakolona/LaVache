@@ -19,10 +19,37 @@ if ($userLabel === '' && $isLoggedIn) {
     $userLabel = $isAdmin ? 'Admin' : 'Compte';
 }
 
+if (empty($_SESSION['csrf_token'])) {
+    $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
+}
+
+$flashMessage = null;
+$flashType = 'success';
+
+// Retrait d'une offre du jour (avant minuit) : POST + CSRF
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'retirer_offre') {
+    if (!hash_equals($_SESSION['csrf_token'], (string) ($_POST['csrf_token'] ?? ''))) {
+        $flashMessage = "Jeton de sécurité invalide. Veuillez réessayer.";
+        $flashType = 'danger';
+    } else {
+        $stmt = $pdo->prepare("
+            UPDATE offres SET statut = 'supprimee'
+            WHERE id = ? AND statut IN ('active','inactive') AND DATE(created_at) = CURDATE()
+        ");
+        $stmt->execute([(int) ($_POST['offre_id'] ?? 0)]);
+        if ($stmt->rowCount() > 0) {
+            $flashMessage = "Offre retirée.";
+        } else {
+            $flashMessage = "Cette offre ne peut plus être retirée (vendue, expirée ou déjà retirée).";
+            $flashType = 'warning';
+        }
+    }
+}
+
 $nbHotels       = (int) $pdo->query("SELECT COUNT(*) FROM hotels")->fetchColumn();
-$nbOffres       = (int) $pdo->query("SELECT COUNT(*) FROM offres WHERE statut = 'active'")->fetchColumn();
+$nbOffres       = (int) $pdo->query("SELECT COUNT(*) FROM offres WHERE statut = 'active' AND DATE(created_at) = CURDATE()")->fetchColumn();
 $nbUsers        = (int) $pdo->query("SELECT COUNT(*) FROM users")->fetchColumn();
-$nbReservations = (int) $pdo->query("SELECT COUNT(*) FROM reservations WHERE DATE(date_reservation) = CURDATE()")->fetchColumn();
+$nbReservations = (int) $pdo->query("SELECT COUNT(*) FROM commissions WHERE DATE(created_at) = CURDATE()")->fetchColumn();
 
 $offreCols = [];
 try {
@@ -40,6 +67,7 @@ $stmt = $pdo->query("
     FROM offres o
     JOIN hotels h ON o.hotel_id = h.id
     ORDER BY {$orderBy}
+    LIMIT 500
 ");
 $dernieresOffres = $stmt->fetchAll();
 
@@ -815,6 +843,7 @@ foreach ($dernieresOffres as $row) {
               <a href="ajouter-hotel.php" class="toolbar-submenu-link" role="menuitem">Ajouter un hôtel</a>
               <a href="admin-publier-offre.php" class="toolbar-submenu-link" role="menuitem">Publier une offre</a>
               <a href="admin_commissions.php" class="toolbar-submenu-link" role="menuitem">Commissions</a>
+              <a href="admin-valider-vente.php" class="toolbar-submenu-link" role="menuitem">Valider une vente</a>
             </div>
 
             <div class="toolbar-menu-divider"></div>
@@ -848,6 +877,7 @@ foreach ($dernieresOffres as $row) {
         <a class="nav-link" href="hotels.php"><i class="bi bi-building me-2"></i> Hôtels</a>
         <a class="nav-link" href="ajouter-hotel.php"><i class="bi bi-plus-square me-2"></i> Ajouter un hôtel</a>
         <a class="nav-link" href="admin_commissions.php"><i class="bi bi-percent me-2"></i> Commissions</a>
+        <a class="nav-link" href="admin-valider-vente.php"><i class="bi bi-check2-circle me-2"></i> Valider une vente</a>
         <a class="nav-link" href="utilisateur.php"><i class="bi bi-card-list me-2"></i> Offres du jour</a>
         <hr class="border-light my-3">
         <form method="post" action="logout.php" class="m-0">
@@ -867,11 +897,11 @@ foreach ($dernieresOffres as $row) {
           <div class="stat-mini-val"><?= $nbHotels ?></div>
         </div>
         <div class="stat-mini">
-          <div class="stat-mini-label">Offres actives</div>
+          <div class="stat-mini-label">Offres actives (aujourd'hui)</div>
           <div class="stat-mini-val"><?= $nbOffres ?></div>
         </div>
         <div class="stat-mini">
-          <div class="stat-mini-label">Réservations du jour</div>
+          <div class="stat-mini-label">Ventes du jour</div>
           <div class="stat-mini-val"><?= $nbReservations ?></div>
         </div>
         <div class="stat-mini">
@@ -879,6 +909,10 @@ foreach ($dernieresOffres as $row) {
           <div class="stat-mini-val"><i class="bi bi-people text-info"></i><?= $nbUsers ?></div>
         </div>
       </div>
+
+      <?php if ($flashMessage !== null): ?>
+        <div class="alert alert-<?= htmlspecialchars($flashType, ENT_QUOTES, 'UTF-8') ?> py-2 small"><?= htmlspecialchars($flashMessage, ENT_QUOTES, 'UTF-8') ?></div>
+      <?php endif; ?>
 
       <div id="offersList">
         <?php if (empty($dernieresOffres)): ?>
@@ -902,6 +936,12 @@ foreach ($dernieresOffres as $row) {
 
               $locLine = trim($adr . ($ville !== '' ? ', ' . $ville : '') . ($cp !== '' ? ' ' . $cp : ''));
               $subLine = $locLine !== '' ? ($locLine . ' • Exp. ' . $exp) : ('Expire : ' . $exp);
+              $codeSuivi = trim((string) ($offre['code_suivi'] ?? ''));
+              if ($codeSuivi !== '') {
+                  $subLine .= ' • ' . $codeSuivi;
+              }
+              $creeAujourdhui = substr((string) ($offre['created_at'] ?? ''), 0, 10) === date('Y-m-d');
+              $retirable = $creeAujourdhui && in_array($stat, ['active', 'inactive'], true);
               $searchBlob = mb_strtolower(trim($nom . ' ' . $type . ' ' . $ville . ' ' . $cp . ' ' . $adr . ' ' . $stat), 'UTF-8');
 
               $telLink  = $tel !== '' ? 'tel:' . $tel : '';
@@ -946,9 +986,16 @@ foreach ($dernieresOffres as $row) {
                         data-history="<?= htmlspecialchars($historyJson ?: '[]', ENT_QUOTES, 'UTF-8') ?>">
                   <i class="bi bi-eye"></i>
                 </button>
-                <button type="button" class="act act-del" title="Supprimer">
-                  <i class="bi bi-trash"></i>
-                </button>
+                <?php if ($retirable): ?>
+                  <form method="post" class="m-0" onsubmit="return confirm('Retirer cette offre ?');">
+                    <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($_SESSION['csrf_token'], ENT_QUOTES, 'UTF-8') ?>">
+                    <input type="hidden" name="action" value="retirer_offre">
+                    <input type="hidden" name="offre_id" value="<?= $oid ?>">
+                    <button type="submit" class="act act-del" title="Retirer l'offre">
+                      <i class="bi bi-trash"></i>
+                    </button>
+                  </form>
+                <?php endif; ?>
               </div>
             </article>
           <?php endforeach; ?>

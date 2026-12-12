@@ -1,9 +1,10 @@
 <?php
 // =============================================
 // login.php
-// Authentification sécurisée, liste blanche et redirection par rôle
+// Authentification : CSRF, limitation des essais, liste blanche, redirection par rôle
 // =============================================
 
+session_set_cookie_params(['httponly' => true, 'samesite' => 'Lax', 'secure' => !empty($_SERVER['HTTPS'])]);
 session_start();
 require_once 'config.php';
 
@@ -12,9 +13,6 @@ if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     exit;
 }
 
-/**
- * Retourne la page d'accueil par défaut selon le rôle de l'utilisateur.
- */
 function defaultPageForRole(string $role): string
 {
     return match (strtolower(trim($role))) {
@@ -24,10 +22,6 @@ function defaultPageForRole(string $role): string
     };
 }
 
-/**
- * Valide et nettoie le paramètre `redirect` afin d'autoriser uniquement
- * une destination locale interne figurant dans la liste blanche.
- */
 function sanitizeRedirectTarget(string $raw): ?string
 {
     $target = trim($raw);
@@ -35,7 +29,6 @@ function sanitizeRedirectTarget(string $raw): ?string
         return null;
     }
 
-    // Bloque les URL externes, doubles slashs (//evil.com), backslashes et retours à la ligne
     if (
         preg_match('#^(https?:)?//#i', $target) ||
         str_contains($target, '\\') ||
@@ -49,14 +42,13 @@ function sanitizeRedirectTarget(string $raw): ?string
         return null;
     }
 
-    $path = $parts['path'] ?? '';
-    $file = basename($path);
+    $file = basename($parts['path'] ?? '');
 
-    // Liste blanche calquée exactement sur les fichiers de votre dossier
     $allowedPages = [
         'admin.php',
         'admin_commissions.php',
         'admin-publier-offre.php',
+        'admin-valider-vente.php',
         'ajouter-hotel.php',
         'confirmer-vente.php',
         'connexion.php',
@@ -66,7 +58,6 @@ function sanitizeRedirectTarget(string $raw): ?string
         'index.html',
         'index.php',
         'mes-reservations.php',
-        'reserver.php',
         'utilisateur.html',
         'utilisateur.php',
     ];
@@ -86,22 +77,58 @@ function sanitizeRedirectTarget(string $raw): ?string
     return $safe;
 }
 
-$email        = trim($_POST['email'] ?? '');
-$password     = (string) ($_POST['password'] ?? '');
-$redirectRaw  = (string) ($_POST['redirect'] ?? '');
-$safeRedirect = sanitizeRedirectTarget($redirectRaw);
-
-// Validation basique des champs soumis
-if ($email === '' || !filter_var($email, FILTER_VALIDATE_EMAIL) || $password === '') {
-    $errUrl = 'connexion.php?erreur=1';
+function loginErrorRedirect(string $code, ?string $safeRedirect): void
+{
+    $url = 'connexion.php?error=' . urlencode($code);
     if ($safeRedirect !== null) {
-        $errUrl .= '&redirect=' . urlencode($safeRedirect);
+        $url .= '&redirect=' . urlencode($safeRedirect);
     }
-    header('Location: ' . $errUrl);
+    header('Location: ' . $url);
     exit;
 }
 
-// Requête préparée PDO (adaptez les noms de colonnes si votre table `users` diffère)
+$email        = trim((string) ($_POST['email'] ?? ''));
+$password     = (string) ($_POST['password'] ?? '');
+$safeRedirect = sanitizeRedirectTarget((string) ($_POST['redirect'] ?? $_GET['redirect'] ?? ''));
+
+// 1. CSRF
+$token = (string) ($_POST['csrf_token'] ?? '');
+if (empty($_SESSION['csrf_token']) || !hash_equals($_SESSION['csrf_token'], $token)) {
+    loginErrorRedirect('csrf', $safeRedirect);
+}
+
+// 2. Limitation des essais : 5 échecs => blocage de 5 minutes (par session et par adresse IP)
+$maxEchecs = 5;
+$blocage   = 300;
+$ip        = substr((string) ($_SERVER['REMOTE_ADDR'] ?? ''), 0, 45);
+$cleIp     = 'login_' . md5($ip);
+$tmpDir    = sys_get_temp_dir();
+$fichierIp = $tmpDir . '/lavache_' . $cleIp . '.json';
+
+$etat = ['n' => 0, 't' => 0];
+if (is_file($fichierIp)) {
+    $lu = json_decode((string) @file_get_contents($fichierIp), true);
+    if (is_array($lu)) {
+        $etat = $lu + $etat;
+    }
+}
+if ($etat['t'] < time() - $blocage) {
+    $etat = ['n' => 0, 't' => time()];
+}
+$etatSession = $_SESSION['login_echecs'] ?? ['n' => 0, 't' => time()];
+if ($etatSession['t'] < time() - $blocage) {
+    $etatSession = ['n' => 0, 't' => time()];
+}
+if ($etat['n'] >= $maxEchecs || $etatSession['n'] >= $maxEchecs) {
+    loginErrorRedirect('invalid', $safeRedirect);
+}
+
+// 3. Champs
+if ($email === '' || !filter_var($email, FILTER_VALIDATE_EMAIL) || $password === '') {
+    loginErrorRedirect('empty', $safeRedirect);
+}
+
+// 4. Identifiants
 $stmt = $pdo->prepare("
     SELECT id, email, password, nom, role
     FROM users
@@ -113,6 +140,8 @@ $user = $stmt->fetch();
 
 if ($user && password_verify($password, (string) $user['password'])) {
     session_regenerate_id(true);
+    unset($_SESSION['login_echecs']);
+    @unlink($fichierIp);
 
     $role = strtolower(trim((string) ($user['role'] ?? 'user')));
 
@@ -120,21 +149,20 @@ if ($user && password_verify($password, (string) $user['password'])) {
     $_SESSION['user_nom'] = (string) ($user['nom'] ?? $user['email']);
     $_SESSION['role']     = $role;
 
-    // 1. Si une destination précise était demandée et autorisée, on y retourne
     if ($safeRedirect !== null && $safeRedirect !== '') {
         header('Location: ' . $safeRedirect);
         exit;
     }
 
-    // 2. Sinon, redirection automatique selon le rôle
     header('Location: ' . defaultPageForRole($role));
     exit;
 }
 
-// Identifiants invalides
-$errUrl = 'connexion.php?erreur=1';
-if ($safeRedirect !== null) {
-    $errUrl .= '&redirect=' . urlencode($safeRedirect);
-}
-header('Location: ' . $errUrl);
-exit;
+// Échec : on compte
+$etat['n']++;
+$etat['t'] = time();
+@file_put_contents($fichierIp, json_encode($etat), LOCK_EX);
+$etatSession['n']++;
+$_SESSION['login_echecs'] = $etatSession;
+
+loginErrorRedirect('invalid', $safeRedirect);

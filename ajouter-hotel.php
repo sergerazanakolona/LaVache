@@ -35,7 +35,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $etoiles     = intval($_POST['etoiles'] ?? 3);
         $adresse     = trim($_POST['adresse'] ?? '');
         $code_postal = trim($_POST['code_postal'] ?? '');
-        $ville       = trim($_POST['ville'] ?? 'Paris');
+        $ville       = trim($_POST['ville'] ?? '');
         $telephone   = trim($_POST['telephone'] ?? '');
         $email_hotel = trim($_POST['email_hotel'] ?? '');
         $url         = trim($_POST['url'] ?? '');
@@ -45,10 +45,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         $email_user  = trim($_POST['email_user'] ?? '');
         $nom_user    = trim($_POST['nom_user'] ?? '');
         $prenom_user = trim($_POST['prenom_user'] ?? '');
-        $password    = $_POST['password'] ?? 'password';
+        $password    = (string) ($_POST['password'] ?? '');
+        $mdpGenere   = false;
 
         if ($nom === '' || $adresse === '') {
             $error = 'Le nom et l\'adresse de l\'hôtel sont obligatoires.';
+        } elseif ($email_user !== '' && !filter_var($email_user, FILTER_VALIDATE_EMAIL)) {
+            $error = 'L\'email de connexion n\'est pas valide.';
+        } elseif ($email_user !== '' && $password !== '' && strlen($password) < 10) {
+            $error = 'Le mot de passe doit contenir au moins 10 caractères (ou laissez vide pour en générer un).';
+        } elseif ($url !== '' && !preg_match('#^https?://#i', $url)) {
+            $error = 'Le site web doit commencer par http:// ou https://.';
         } else {
             try {
                 $pdo->beginTransaction();
@@ -57,6 +64,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
                 // Créer le compte hôtelier si email fourni
                 if ($email_user !== '') {
+                    if ($password === '') {
+                        $password = substr(strtr(base64_encode(random_bytes(12)), '+/=', 'abc'), 0, 12);
+                        $mdpGenere = true;
+                    }
                     $hash = password_hash($password, PASSWORD_DEFAULT);
                     $stmt = $pdo->prepare("
                         INSERT INTO users (email, password, role, nom, prenom, telephone)
@@ -65,8 +76,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
                     $stmt->execute([$email_user, $hash, $nom_user, $prenom_user, $telephone]);
                     $user_id = $pdo->lastInsertId();
                 } else {
-                    // Sinon rattacher à un hôtelier existant (id=2 par défaut en test)
-                    $user_id = 2;
+                    // Sans compte hôtelier : l'hôtel est rattaché à l'admin connecté
+                    $user_id = (int) $_SESSION['user_id'];
                 }
 
                 $stmt = $pdo->prepare("
@@ -80,9 +91,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
 
                 $pdo->commit();
                 $message = 'Hôtel préenregistré avec succès.';
+                if ($email_user !== '' && $mdpGenere) {
+                    $message .= ' Mot de passe généré (à transmettre à l\'hôtelier, il ne sera plus affiché) : ' . $password;
+                }
             } catch (PDOException $e) {
-                $pdo->rollBack();
-                $error = 'Erreur : ' . $e->getMessage();
+                if ($pdo->inTransaction()) {
+                    $pdo->rollBack();
+                }
+                if ($e->getCode() === '23000') {
+                    $error = 'Cet email de connexion existe déjà. Rien n\'a été enregistré.';
+                } else {
+                    error_log('ajouter-hotel.php : ' . $e->getMessage());
+                    $error = 'Erreur technique. Rien n\'a été enregistré.';
+                }
             }
         }
     }
@@ -573,6 +594,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
               <a href="ajouter-hotel.php" class="toolbar-submenu-link" role="menuitem">Ajouter un hôtel</a>
               <a href="admin-publier-offre.php" class="toolbar-submenu-link" role="menuitem">Publier une offre</a>
               <a href="admin_commissions.php" class="toolbar-submenu-link" role="menuitem">Commissions</a>
+              <a href="admin-valider-vente.php" class="toolbar-submenu-link" role="menuitem">Valider une vente</a>
             </div>
 
             <div class="toolbar-menu-divider"></div>
@@ -636,7 +658,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             </div>
             <div class="col-sm-4">
               <label class="form-label">Ville</label>
-              <input type="text" name="ville" class="form-control" value="Paris">
+              <input type="text" name="ville" class="form-control" placeholder="Paris">
             </div>
 
             <div class="col-sm-4">
@@ -666,7 +688,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             </div>
             <div class="col-sm-3">
               <label class="form-label">Mot de passe</label>
-              <input type="text" name="password" class="form-control" value="password">
+              <input type="text" name="password" class="form-control" placeholder="vide = généré" autocomplete="off">
             </div>
             <div class="col-sm-3">
               <label class="form-label">Nom</label>

@@ -59,13 +59,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && $hasCommissionsTable) {
                     $upd = $pdo->prepare("
                         UPDATE commissions
                         SET statut = 'payee', payee_at = NOW()
-                        WHERE id = :id
+                        WHERE id = :id AND statut = 'a_payer'
                     ");
                 } else {
                     $upd = $pdo->prepare("
                         UPDATE commissions
                         SET statut = 'payee'
-                        WHERE id = :id
+                        WHERE id = :id AND statut = 'a_payer'
                     ");
                 }
                 $upd->execute([':id' => $commissionId]);
@@ -95,6 +95,9 @@ if ($hasCommissionsTable) {
         $montantExpr = !empty($commissionCols['montant']) ? "c.montant" : "21.00";
         $statutExpr  = !empty($commissionCols['statut']) ? "c.statut" : "'a_payer'";
         $dateExpr    = !empty($commissionCols['created_at']) ? "c.created_at" : "NULL";
+        $nuitsExpr   = !empty($commissionCols['nuits']) ? "c.nuits" : "1";
+        $refExpr     = !empty($commissionCols['reference_hotel']) ? "c.reference_hotel" : "NULL";
+        $prixResaExpr = !empty($commissionCols['prix_reservation']) ? "c.prix_reservation" : "NULL";
 
         $sumSql = "
             SELECT
@@ -118,6 +121,9 @@ if ($hasCommissionsTable) {
                 {$montantExpr} AS montant,
                 {$statutExpr} AS statut,
                 {$dateExpr} AS created_at,
+                {$nuitsExpr} AS nuits,
+                {$refExpr} AS reference_hotel,
+                {$prixResaExpr} AS prix_reservation,
                 h.nom AS hotel_nom,
                 h.etoiles AS hotel_etoiles,
                 h.adresse AS hotel_adresse,
@@ -172,7 +178,9 @@ if ($hasCommissionsTable) {
 
             $financeParHotel[$key]['items'][] = [
                 'id'      => (int) $r['id'],
-                'chambre' => trim((string) ($r['type_chambre'] ?? 'Chambre')),
+                'chambre' => trim((string) ($r['type_chambre'] ?? 'Chambre'))
+                    . ((int) ($r['nuits'] ?? 1) > 1 ? ' x' . (int) $r['nuits'] . ' nuits' : '')
+                    . (!empty($r['reference_hotel']) ? ' - réf. ' . $r['reference_hotel'] : ''),
                 'montant' => number_format($m, 2, ',', ' ') . ' €',
                 'statut'  => $paid ? 'payee' : 'a_payer',
                 'date'    => !empty($r['created_at']) ? date('d/m/Y H:i', strtotime((string) $r['created_at'])) : '—',
@@ -187,7 +195,8 @@ if ($hasCommissionsTable) {
             $commissions = $allRows;
         }
     } catch (Throwable $e) {
-        $flashMessage = "Erreur lors du chargement des commissions : " . $e->getMessage();
+        error_log('admin_commissions.php : ' . $e->getMessage());
+        $flashMessage = "Erreur lors du chargement des commissions.";
         $flashType = 'danger';
     }
 }
@@ -906,6 +915,7 @@ if ($hasCommissionsTable) {
               <a href="ajouter-hotel.php" class="toolbar-submenu-link" role="menuitem">Ajouter un hôtel</a>
               <a href="admin-publier-offre.php" class="toolbar-submenu-link" role="menuitem">Publier une offre</a>
               <a href="admin_commissions.php" class="toolbar-submenu-link" role="menuitem">Commissions</a>
+              <a href="admin-valider-vente.php" class="toolbar-submenu-link" role="menuitem">Valider une vente</a>
             </div>
 
             <div class="toolbar-menu-divider"></div>
@@ -1012,14 +1022,18 @@ if ($hasCommissionsTable) {
               : '';
 
           $locParts = array_filter([$hotelAdr, trim($hotelCp . ' ' . $hotelVille)], static fn($v) => $v !== '');
+          $nbNuits = (int) ($com['nuits'] ?? 1);
+          $refHotel = trim((string) ($com['reference_hotel'] ?? ''));
           $metaParts = array_filter([
               '#' . $cid,
+              $nbNuits > 1 ? $nbNuits . ' nuits' : '',
+              $refHotel !== '' ? 'réf. ' . $refHotel : '',
               !empty($locParts) ? implode(', ', $locParts) : '',
               $dateText,
           ], static fn($v) => $v !== '');
           $subLine = implode(' • ', $metaParts);
 
-          $searchBlob = mb_strtolower(trim($cid . ' ' . $hotelNom . ' ' . $hotelVille . ' ' . $hotelCp . ' ' . $hotelAdr . ' ' . $chambre), 'UTF-8');
+          $searchBlob = mb_strtolower(trim($cid . ' ' . $refHotel . ' ' . $hotelNom . ' ' . $hotelVille . ' ' . $hotelCp . ' ' . $hotelAdr . ' ' . $chambre), 'UTF-8');
 
           $finData = $financeParHotel[$finKey] ?? [
               'hotel'      => $hotelNom,

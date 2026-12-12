@@ -7,6 +7,8 @@ $configPath = file_exists(__DIR__ . '/../../config.php')
     ? __DIR__ . '/../../config.php'
     : __DIR__ . '/config.php';
 require_once $configPath;
+require_once __DIR__ . '/offres-lib.php';
+$today = lavacheAujourdhui();
 
 function mbLower(string $str): string
 {
@@ -116,71 +118,29 @@ if ($goOffreId > 0) {
             o.id AS offre_id,
             o.hotel_id,
             o.prix,
+            " . (!empty($offreCols['url_offre']) ? "o.url_offre," : "NULL AS url_offre,") . "
             h.url AS hotel_url
         FROM offres o
         JOIN hotels h ON h.id = o.hotel_id
         WHERE o.id = :offre_id
           AND o.statut = 'active'
+          AND DATE(o.created_at) = '{$today}'
         LIMIT 1
     ";
     $stmtTarget = $pdo->prepare($sqlTarget);
     $stmtTarget->execute([':offre_id' => $goOffreId]);
     $target = $stmtTarget->fetch();
 
-    if ($target && isSafeExternalUrl($target['hotel_url'] ?? '')) {
-        try {
-            if (!empty($clicCols)) {
-                $fields = [];
-                $placeholders = [];
-                $params = [];
-
-                if (!empty($clicCols['hotel_id'])) {
-                    $fields[] = 'hotel_id';
-                    $placeholders[] = ':hotel_id';
-                    $params[':hotel_id'] = (int) $target['hotel_id'];
-                }
-                if (!empty($clicCols['offre_id'])) {
-                    $fields[] = 'offre_id';
-                    $placeholders[] = ':offre_id';
-                    $params[':offre_id'] = (int) $target['offre_id'];
-                }
-                if (!empty($clicCols['statut'])) {
-                    $fields[] = 'statut';
-                    $placeholders[] = ':statut';
-                    $params[':statut'] = 'clic';
-                }
-                if (!empty($clicCols['prix'])) {
-                    $fields[] = 'prix';
-                    $placeholders[] = ':prix';
-                    $params[':prix'] = (float) ($target['prix'] ?? 0);
-                }
-                if (!empty($clicCols['ip_address'])) {
-                    $fields[] = 'ip_address';
-                    $placeholders[] = ':ip_address';
-                    $params[':ip_address'] = substr((string) ($_SERVER['REMOTE_ADDR'] ?? ''), 0, 45);
-                }
-                if (!empty($clicCols['user_agent'])) {
-                    $fields[] = 'user_agent';
-                    $placeholders[] = ':user_agent';
-                    $params[':user_agent'] = substr((string) ($_SERVER['HTTP_USER_AGENT'] ?? ''), 0, 255);
-                }
-                if (!empty($clicCols['created_at'])) {
-                    $fields[] = 'created_at';
-                    $placeholders[] = 'NOW()';
-                }
-
-                if (!empty($fields)) {
-                    $sqlClic = "INSERT INTO clics_reservation (" . implode(', ', $fields) . ") VALUES (" . implode(', ', $placeholders) . ")";
-                    $stmtClic = $pdo->prepare($sqlClic);
-                    $stmtClic->execute($params);
-                }
-            }
-        } catch (Throwable $e) {
-            error_log('Erreur tracage clic voyageur (offre_id=' . $goOffreId . '): ' . $e->getMessage());
+    if ($target) {
+        $cible = trim((string) ($target['url_offre'] ?? ''));
+        if (!isSafeExternalUrl($cible)) {
+            $cible = trim((string) ($target['hotel_url'] ?? ''));
         }
-
-        header('Location: ' . trim((string) $target['hotel_url']), true, 302);
-        exit;
+        if (isSafeExternalUrl($cible)) {
+            lavacheEnregistrerClic($pdo, (int) $target['offre_id'], (int) $target['hotel_id']);
+            header('Location: ' . $cible, true, 302);
+            exit;
+        }
     }
 }
 
@@ -192,6 +152,7 @@ try {
         FROM offres o
         JOIN hotels h ON h.id = o.hotel_id
         WHERE o.statut = 'active'
+          AND DATE(o.created_at) = '{$today}'
           AND h.ville IS NOT NULL
           AND TRIM(h.ville) <> ''
         ORDER BY ville ASC
@@ -204,7 +165,7 @@ try {
 $selectedVille = trim((string) ($_GET['ville'] ?? ''));
 $searchQuery   = trim((string) ($_GET['q'] ?? ''));
 
-$where = ["o.statut = 'active'"];
+$where = ["o.statut = 'active'", "DATE(o.created_at) = '{$today}'"];
 $params = [];
 
 if ($selectedVille !== '') {
@@ -213,8 +174,10 @@ if ($selectedVille !== '') {
 }
 
 if ($searchQuery !== '') {
-    $where[] = "(h.nom LIKE :q OR h.ville LIKE :q OR o.type_chambre LIKE :q)";
-    $params[':q'] = '%' . $searchQuery . '%';
+    $where[] = "(h.nom LIKE :q1 OR h.ville LIKE :q2 OR o.type_chambre LIKE :q3)";
+    foreach ([':q1', ':q2', ':q3'] as $k) {
+        $params[$k] = '%' . $searchQuery . '%';
+    }
 }
 
 $sqlCatalog = "

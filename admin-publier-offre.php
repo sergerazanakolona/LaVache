@@ -5,6 +5,7 @@
 // =============================================
 
 require_once 'auth.php';
+require_once __DIR__ . '/offres-lib.php';
 requireRole('admin');
 require_once 'config.php';
 
@@ -91,33 +92,19 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'publi
             $flashMessage = "Le lien vers l'offre doit être une URL valide commençant par http:// ou https://.";
             $flashType = 'warning';
         } else {
-            $fields = ['hotel_id', 'type_chambre', 'prix', 'statut'];
-            $placeholders = [':hotel_id', ':type_chambre', ':prix', ':statut'];
-            $params = [
-                ':hotel_id'     => $hotelId,
-                ':type_chambre' => $typeChambre,
-                ':prix'         => $prix,
-                ':statut'       => $statut,
-            ];
-
-            if (!empty($offreColumns['url_offre'])) {
-                $fields[] = 'url_offre';
-                $placeholders[] = ':url_offre';
-                $params[':url_offre'] = $urlOffreValide;
+            $res = lavachePublierOffre(
+                $pdo, $hotelId, $typeChambre, $prix, $urlOffreValide, $statut,
+                !empty($isAdmin), (int) ($_SESSION['user_id'] ?? 0)
+            );
+            if ($res['ok']) {
+                $flashMessage = "Offre <strong>" . htmlspecialchars($typeChambre, ENT_QUOTES, 'UTF-8') . "</strong> ("
+                    . number_format($prix, 2, ',', ' ') . " €) publiée pour <strong>"
+                    . htmlspecialchars((string) $hotelCible['nom'], ENT_QUOTES, 'UTF-8') . "</strong>."
+                    . " Code de suivi : <strong>" . htmlspecialchars((string) $res['code'], ENT_QUOTES, 'UTF-8') . "</strong>";
+            } else {
+                $flashMessage = htmlspecialchars($res['message'], ENT_QUOTES, 'UTF-8');
+                $flashType = 'danger';
             }
-
-            if (!empty($offreColumns['created_at'])) {
-                $fields[] = 'created_at';
-                $placeholders[] = 'NOW()';
-            }
-
-            $sqlInsert = "INSERT INTO offres (" . implode(', ', $fields) . ") VALUES (" . implode(', ', $placeholders) . ")";
-            $stmtInsert = $pdo->prepare($sqlInsert);
-            $stmtInsert->execute($params);
-
-            $flashMessage = "Offre <strong>" . htmlspecialchars($typeChambre, ENT_QUOTES, 'UTF-8') . "</strong> ("
-                . number_format($prix, 2, ',', ' ') . " €) publiée pour <strong>"
-                . htmlspecialchars((string) $hotelCible['nom'], ENT_QUOTES, 'UTF-8') . "</strong>.";
         }
     }
 }
@@ -849,6 +836,7 @@ $preselectedHotelId = isset($_GET['hotel_id']) ? (int) $_GET['hotel_id'] : 0;
               <a href="ajouter-hotel.php" class="toolbar-submenu-link" role="menuitem">Ajouter un hôtel</a>
               <a href="admin-publier-offre.php" class="toolbar-submenu-link" role="menuitem">Publier une offre</a>
               <a href="admin_commissions.php" class="toolbar-submenu-link" role="menuitem">Commissions</a>
+              <a href="admin-valider-vente.php" class="toolbar-submenu-link" role="menuitem">Valider une vente</a>
             </div>
 
             <div class="toolbar-menu-divider"></div>

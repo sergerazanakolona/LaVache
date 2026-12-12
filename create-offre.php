@@ -6,6 +6,7 @@
 
 session_start();
 require_once 'config.php';
+require_once __DIR__ . '/offres-lib.php';
 
 $role = strtolower(trim((string) ($_SESSION['role'] ?? '')));
 $isAdmin = !empty($_SESSION['user_id']) && $role === 'admin';
@@ -21,6 +22,12 @@ if (!$isAdmin && !$isHotelier) {
 if ($_SERVER['REQUEST_METHOD'] !== 'POST') {
     header('Location: hotelier.php');
     exit;
+}
+
+// Protection CSRF : le formulaire doit envoyer csrf_token (voir note de livraison)
+if (empty($_SESSION['csrf_token']) || !hash_equals($_SESSION['csrf_token'], (string) ($_POST['csrf_token'] ?? ''))) {
+    http_response_code(403);
+    exit('Session expirée. Rechargez la page et recommencez.');
 }
 
 function renderCreateOffreError(string $message): void
@@ -72,50 +79,37 @@ if ($type_chambre === '' || $prix <= 0) {
     renderCreateOffreError('Le type de chambre et le prix sont obligatoires.');
 }
 
-try {
-    // Vérifier l'existence de l'hôtel (et l'appartenance uniquement si ce n'est pas un admin)
-    if ($isAdmin) {
-        $stmt = $pdo->prepare("SELECT id, nom FROM hotels WHERE id = ?");
-        $stmt->execute([$hotel_id]);
-    } else {
-        $stmt = $pdo->prepare("SELECT id, nom FROM hotels WHERE id = ? AND user_id = ?");
-        $stmt->execute([$hotel_id, $user_id]);
+$urlOffre = null;
+if ($url !== '') {
+    $scheme = strtolower((string) parse_url($url, PHP_URL_SCHEME));
+    if (!filter_var($url, FILTER_VALIDATE_URL) || !in_array($scheme, ['http', 'https'], true)) {
+        renderCreateOffreError("Le lien doit commencer par http:// ou https://.");
     }
-    $hotel = $stmt->fetch();
-
-    if (!$hotel) {
-        renderCreateOffreError("Hôtel non autorisé pour ce compte. Vérifiez que l'hôtel est bien rattaché à votre utilisateur.");
-    }
-
-    // Mettre à jour l'URL de l'hôtel si fournie
-    if ($url !== '') {
-        if ($isAdmin) {
-            $stmt = $pdo->prepare("UPDATE hotels SET url = ? WHERE id = ?");
-            $stmt->execute([$url, $hotel_id]);
-        } else {
-            $stmt = $pdo->prepare("UPDATE hotels SET url = ? WHERE id = ? AND user_id = ?");
-            $stmt->execute([$url, $hotel_id, $user_id]);
-        }
-    }
-
-    // Créer l'offre
-    $stmt = $pdo->prepare("
-        INSERT INTO offres (hotel_id, type_chambre, prix, expire_le, statut)
-        VALUES (?, ?, ?, CURDATE(), 'active')
-    ");
-    $stmt->execute([$hotel_id, $type_chambre, $prix]);
-
-    $messageJs = json_encode(
-        'Offre publiée avec succès pour ' . $hotel['nom'] . ' !',
-        JSON_UNESCAPED_UNICODE
-    );
-
-    echo "<script>
-            alert(" . $messageJs . ");
-            window.location.href = 'hotelier.php';
-          </script>";
-    exit;
-
-} catch (PDOException $e) {
-    renderCreateOffreError('Erreur lors de la publication : ' . $e->getMessage());
+    $urlOffre = $url;
 }
+
+$res = lavachePublierOffre($pdo, $hotel_id, $type_chambre, $prix, $urlOffre, 'active', $isAdmin, $user_id);
+if (!$res['ok']) {
+    renderCreateOffreError($res['message']);
+}
+
+// Met à jour l'URL de l'hôtel si fournie (même contrôle d'appartenance)
+if ($urlOffre !== null) {
+    if ($isAdmin) {
+        $stmt = $pdo->prepare("UPDATE hotels SET url = ? WHERE id = ?");
+        $stmt->execute([$urlOffre, $hotel_id]);
+    } else {
+        $stmt = $pdo->prepare("UPDATE hotels SET url = ? WHERE id = ? AND user_id = ?");
+        $stmt->execute([$urlOffre, $hotel_id, $user_id]);
+    }
+}
+
+$messageJs = json_encode(
+    'Offre publiée pour ' . $res['message'] . ' ! Code de suivi : ' . $res['code'],
+    JSON_UNESCAPED_UNICODE
+);
+echo "<script>
+        alert(" . $messageJs . ");
+        window.location.href = 'hotelier.php';
+      </script>";
+exit;

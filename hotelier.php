@@ -2,10 +2,11 @@
 // =============================================
 // hotelier.php / Liste & gestion des hôtels
 // Rendu carte compacte harmonisé avec utilisateur.php
+// Recherche par ville uniquement (city.includes(q))
 // =============================================
 
 require_once 'auth.php';
-requireRole('admin');
+requireRoles(['admin', 'hotelier']);
 require_once 'config.php';
 
 if (session_status() === PHP_SESSION_NONE) {
@@ -20,12 +21,24 @@ if ($userLabel === '' && $isLoggedIn) {
     $userLabel = $isAdmin ? 'Admin' : 'Compte';
 }
 
-$stmt = $pdo->query("
-    SELECT h.*, u.email AS hotelier_email
-    FROM hotels h
-    LEFT JOIN users u ON u.id = h.user_id
-    ORDER BY h.nom ASC
-");
+if ($isAdmin) {
+    $stmt = $pdo->query("
+        SELECT h.*, u.email AS hotelier_email
+        FROM hotels h
+        LEFT JOIN users u ON u.id = h.user_id
+        ORDER BY h.nom ASC
+    ");
+} else {
+    // Un hôtelier ne voit que ses propres hôtels
+    $stmt = $pdo->prepare("
+        SELECT h.*, u.email AS hotelier_email
+        FROM hotels h
+        LEFT JOIN users u ON u.id = h.user_id
+        WHERE h.user_id = ?
+        ORDER BY h.nom ASC
+    ");
+    $stmt->execute([(int) ($_SESSION['user_id'] ?? 0)]);
+}
 $hotels = $stmt->fetchAll();
 $nbHotels = count($hotels);
 ?>
@@ -169,7 +182,6 @@ $nbHotels = count($hotels);
       transition: width 0.25s ease, box-shadow 0.25s ease, background-color 0.25s ease;
     }
 
-    /* Après 2s : chevauche partiellement ce qui dépasse à gauche sans couvrir le logo */
     .case-search.is-partial-overlay {
       position: absolute;
       top: 50%;
@@ -385,7 +397,6 @@ $nbHotels = count($hotels);
       text-align: center;
     }
 
-    /* Carte hôtel compacte SANS logo */
     .dash-row {
       display: grid;
       grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr) auto;
@@ -408,7 +419,6 @@ $nbHotels = count($hotels);
       display: none !important;
     }
 
-    /* Encadré publicitaire (alternance 5 hôtels -> 1 pub) */
     .ad-row {
       background: #fff;
       border-radius: 1rem;
@@ -486,7 +496,6 @@ $nbHotels = count($hotels);
       text-overflow: ellipsis;
     }
 
-    /* Colonne milieu : téléphone & email sur 2 lignes */
     .col-mid {
       min-width: 0;
       text-align: right;
@@ -512,7 +521,6 @@ $nbHotels = count($hotels);
       color: #6c757d;
     }
 
-    /* Actions à droite */
     .actions {
       display: flex;
       align-items: center;
@@ -644,7 +652,7 @@ $nbHotels = count($hotels);
         <div class="case-search" id="lavacheCaseSearch">
           <span class="search-loupe"><i class="bi bi-search"></i></span>
           <input type="search" id="searchInput" class="filter-search"
-                 placeholder="Hôtel, ville, CP…" autocomplete="off">
+                 placeholder="Ville…" autocomplete="off">
           <button type="button" class="search-play" id="searchPlay" title="Rechercher">
             <i class="bi bi-play-fill"></i>
           </button>
@@ -672,6 +680,7 @@ $nbHotels = count($hotels);
               <a href="ajouter-hotel.php" class="toolbar-submenu-link" role="menuitem">Ajouter un hôtel</a>
               <a href="admin-publier-offre.php" class="toolbar-submenu-link" role="menuitem">Publier une offre</a>
               <a href="admin_commissions.php" class="toolbar-submenu-link" role="menuitem">Commissions</a>
+              <a href="admin-valider-vente.php" class="toolbar-submenu-link" role="menuitem">Valider une vente</a>
             </div>
 
             <div class="toolbar-menu-divider"></div>
@@ -711,11 +720,8 @@ $nbHotels = count($hotels);
             $cpVille = trim($cp . ' ' . $ville);
             $addrParts = array_filter([$adr, $cpVille], static fn($v) => $v !== '');
             $addrLine = !empty($addrParts) ? implode(', ', $addrParts) : 'Adresse non renseignée';
-
-            $searchBlob = mb_strtolower(trim($nom . ' ' . $adr . ' ' . $cp . ' ' . $ville . ' ' . $tel . ' ' . $mail), 'UTF-8');
           ?>
-          <article class="dash-row" data-search="<?= htmlspecialchars($searchBlob, ENT_QUOTES, 'UTF-8') ?>">
-            <!-- Gauche (sans logo) : [Hôtel] [Étoiles] / [Adresse, CP Ville] -->
+          <article class="dash-row" data-city="<?= htmlspecialchars(mb_strtolower($ville, 'UTF-8'), ENT_QUOTES, 'UTF-8') ?>">
             <div class="col-left">
               <div class="hotel-info">
                 <div class="hotel-line-1">
@@ -730,7 +736,6 @@ $nbHotels = count($hotels);
               </div>
             </div>
 
-            <!-- Milieu : [Téléphone] / [Email] -->
             <div class="col-mid">
               <div class="contact-line">
                 <?php if ($tel !== ''): ?>
@@ -752,7 +757,6 @@ $nbHotels = count($hotels);
               </div>
             </div>
 
-            <!-- Droite : [Offres] + [Modifier] -->
             <div class="actions">
               <a class="act act-offer"
                  href="admin-publier-offre.php?hotel_id=<?= $hid ?>"
@@ -768,7 +772,7 @@ $nbHotels = count($hotels);
           </article>
         <?php endforeach; ?>
 
-        <div id="noSearchResults" class="empty d-none">Aucun hôtel ne correspond à votre recherche.</div>
+        <div id="noSearchResults" class="empty d-none">Aucune offre ne correspond à votre recherche.</div>
 
         <p class="text-muted small mt-3 mb-0 text-center">
           Bouton <strong>Offre</strong> : ouvre le formulaire avec l’hôtel déjà sélectionné.
@@ -800,7 +804,6 @@ $nbHotels = count($hotels);
       }
     }
 
-    // 2 secondes après l'ouverture : chevauchement partiel uniquement sur ce qui dépasse à gauche
     function enablePartialSearchOverlay() {
       const searchBox = document.getElementById('lavacheCaseSearch');
       if (searchBox) {
@@ -817,7 +820,6 @@ $nbHotels = count($hotels);
       setTimeout(enablePartialSearchOverlay, 2000);
     });
 
-    // Menu sandwich flottant + sous-menu Admin
     const menuToggle = document.getElementById('toolbarMenuToggle');
     const menuPanel = document.getElementById('toolbarMenuPanel');
     const adminToggle = document.getElementById('adminSubmenuToggle');
@@ -842,7 +844,6 @@ $nbHotels = count($hotels);
       }
     });
 
-    // Alternance stricte : 5 hôtels visibles -> 1 pub -> 5 hôtels visibles -> 1 pub...
     function refreshAdsLayout() {
       const list = document.getElementById('hotelsList');
       if (!list) return;
@@ -881,46 +882,23 @@ $nbHotels = count($hotels);
         .trim();
     }
 
-    function closeEnough(a, b) {
-      if (!a || !b) return false;
-      if (a === b) return true;
-      if (a.includes(b) || b.includes(a)) return true;
-      const minLen = Math.min(a.length, b.length);
-      if (minLen >= 4 && (a.startsWith(b.slice(0, minLen)) || b.startsWith(a.slice(0, minLen)))) {
-        return true;
-      }
-      if (Math.abs(a.length - b.length) > 2) return false;
-      const m = a.length, n = b.length;
-      const dp = Array.from({ length: m + 1 }, () => new Array(n + 1).fill(0));
-      for (let i = 0; i <= m; i++) dp[i][0] = i;
-      for (let j = 0; j <= n; j++) dp[0][j] = j;
-      for (let i = 1; i <= m; i++) {
-        for (let j = 1; j <= n; j++) {
-          const cost = a[i - 1] === b[j - 1] ? 0 : 1;
-          dp[i][j] = Math.min(dp[i - 1][j] + 1, dp[i][j - 1] + 1, dp[i - 1][j - 1] + cost);
-        }
-      }
-      return dp[m][n] <= (a.length >= 6 ? 2 : 1);
-    }
-
-    function textMatch(hay, query) {
-      const h = normalize(hay);
-      const q = normalize(query);
-      if (!q) return true;
-      if (h.includes(q)) return true;
-      const words = h.split(' ').filter(Boolean);
-      const qParts = q.split(' ').filter(Boolean);
-      return qParts.every(part =>
-        words.some(w => closeEnough(w, part) || w.includes(part) || part.includes(w))
-      );
-    }
-
     function applySearch() {
-      const q = (document.getElementById('searchInput')?.value || '').trim();
-      document.querySelectorAll('.dash-row').forEach(row => {
-        const ok = textMatch(row.dataset.search || '', q);
-        row.classList.toggle('is-hidden', !ok);
+      const q = normalize(document.getElementById('searchInput')?.value || '');
+      const cards = Array.from(document.querySelectorAll('#hotelsList .dash-row'));
+      let visibleCount = 0;
+
+      cards.forEach(card => {
+        const city = normalize(card.dataset.city || '');
+        const ok = q === '' || city.includes(q);
+        card.classList.toggle('is-hidden', !ok);
+        if (ok) visibleCount += 1;
       });
+
+      const emptyEl = document.getElementById('noSearchResults');
+      if (emptyEl) {
+        emptyEl.classList.toggle('d-none', !(cards.length > 0 && visibleCount === 0));
+      }
+
       refreshAdsLayout();
     }
 
