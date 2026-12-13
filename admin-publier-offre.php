@@ -50,6 +50,13 @@ try {
     $hotelColumns = [];
 }
 
+// Message affiché après une publication (Post/Redirect/Get)
+if (!empty($_SESSION['flash_publier'])) {
+    $flashMessage = (string) ($_SESSION['flash_publier']['msg'] ?? '');
+    $flashType    = (string) ($_SESSION['flash_publier']['type'] ?? 'success');
+    unset($_SESSION['flash_publier']);
+}
+
 if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'publier_offre') {
     $token = $_POST['csrf_token'] ?? '';
     if (!hash_equals($_SESSION['csrf_token'], $token)) {
@@ -109,6 +116,21 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'publi
     }
 }
 
+// Après un envoi : on revient sur la page SANS l'ancien ?hotel_id=…
+// (sinon la modale de cet hôtel se rouvrait toute seule, et F5 republiait l'offre)
+if ($_SERVER['REQUEST_METHOD'] === 'POST') {
+    if ($flashMessage !== null) {
+        $_SESSION['flash_publier'] = ['msg' => $flashMessage, 'type' => $flashType];
+    }
+    $qMem = mb_substr(trim((string) ($_POST['q'] ?? '')), 0, 100, 'UTF-8');
+    $fMem = in_array(($_POST['f'] ?? ''), ['with-active', 'without-active'], true) ? $_POST['f'] : '';
+    $suite = [];
+    if ($qMem !== '') { $suite['q'] = $qMem; }
+    if ($fMem !== '') { $suite['f'] = $fMem; }
+    header('Location: admin-publier-offre.php' . ($suite ? '?' . http_build_query($suite) : ''));
+    exit;
+}
+
 $etoilesSelect = !empty($hotelColumns['etoiles']) ? "etoiles" : "0 AS etoiles";
 $hotels = $pdo->query("
     SELECT id, nom, adresse, code_postal, ville, {$etoilesSelect}
@@ -141,6 +163,8 @@ try {
 }
 
 $preselectedHotelId = isset($_GET['hotel_id']) ? (int) $_GET['hotel_id'] : 0;
+$rechercheMem = mb_substr(trim((string) ($_GET['q'] ?? '')), 0, 100, 'UTF-8');
+$filtreMem    = in_array(($_GET['f'] ?? ''), ['with-active', 'without-active'], true) ? $_GET['f'] : 'all';
 ?>
 <!DOCTYPE html>
 <html lang="fr">
@@ -657,7 +681,7 @@ $preselectedHotelId = isset($_GET['hotel_id']) ? (int) $_GET['hotel_id'] : 0;
 
     /* Modale réduite aux 2/3 (~330px vs 500px standard) et centrée */
     #modalPublierOffre .modal-dialog {
-      max-width: 340px;
+      max-width: 380px;
       width: calc(100% - 1.5rem);
       margin: 0.75rem auto;
     }
@@ -666,7 +690,16 @@ $preselectedHotelId = isset($_GET['hotel_id']) ? (int) $_GET['hotel_id'] : 0;
       box-shadow: 0 10px 28px rgba(0, 0, 0, 0.22);
     }
     #modalPublierOffre .modal-header {
-      padding: 0.65rem 0.85rem 0.45rem;
+      position: relative;
+      justify-content: center;
+      text-align: center;
+      padding: 0.65rem 2.2rem 0.45rem;
+    }
+    #modalPublierOffre .modal-header .btn-close {
+      position: absolute;
+      top: 0.7rem;
+      right: 0.7rem;
+      margin: 0;
     }
     #modalPublierOffre .modal-title {
       font-size: 0.98rem;
@@ -686,15 +719,36 @@ $preselectedHotelId = isset($_GET['hotel_id']) ? (int) $_GET['hotel_id'] : 0;
       font-size: 0.78rem;
       margin-bottom: 0.25rem;
     }
+    /* Champs : texte gris foncé, Verdana 12 px, contour comme l'ancien code promo */
     #modalPublierOffre .form-select,
     #modalPublierOffre .form-control {
-      font-size: 0.82rem;
+      font-family: Verdana, Geneva, sans-serif;
+      font-size: 12px;
+      font-weight: 400;
+      color: #495057;
+      background-color: #f8f9fa;
+      border: 1px dashed #ced4da;
+      border-radius: 0.45rem;
+      box-shadow: none;
       padding: 0.32rem 0.5rem;
     }
-    #url_offre::placeholder {
-      color: #1e3a8a;
+    #modalPublierOffre .form-select:focus,
+    #modalPublierOffre .form-control:focus {
+      border-color: #6c757d;
+      box-shadow: none;
+    }
+    #modalPublierOffre .form-control::placeholder {
+      font-family: Verdana, Geneva, sans-serif;
+      font-size: 12px;
+      font-weight: 400;
+      color: #495057;
       opacity: 1;
-      font-weight: 500;
+    }
+    #modalPublierOffre .form-select option {
+      font-family: Verdana, Geneva, sans-serif;
+      font-size: 12px;
+      font-weight: 400;
+      color: #212529;
     }
     #modalPublierOffre .modal-footer {
       padding: 0.45rem 0.85rem 0.65rem;
@@ -808,7 +862,8 @@ $preselectedHotelId = isset($_GET['hotel_id']) ? (int) $_GET['hotel_id'] : 0;
         <div class="case-search" id="lavacheCaseSearch">
           <span class="search-loupe"><i class="bi bi-search"></i></span>
           <input type="search" id="searchInput" class="filter-search"
-                 placeholder="Hôtel, ville, CP…" autocomplete="off">
+                 placeholder="Hôtel, ville, CP…" autocomplete="off"
+                 value="<?= htmlspecialchars($rechercheMem, ENT_QUOTES, 'UTF-8') ?>">
           <button type="button" class="search-play" id="searchPlay" title="Rechercher">
             <i class="bi bi-play-fill"></i>
           </button>
@@ -902,6 +957,7 @@ $preselectedHotelId = isset($_GET['hotel_id']) ? (int) $_GET['hotel_id'] : 0;
           <div
             class="hotel-row-card"
             data-search="<?= htmlspecialchars($searchBlob, ENT_QUOTES, 'UTF-8') ?>"
+            data-ville="<?= htmlspecialchars(mb_strtolower(trim((string) ($h['ville'] ?? '')), 'UTF-8'), ENT_QUOTES, 'UTF-8') ?>"
             data-has-active="<?= $activeCount > 0 ? '1' : '0' ?>"
           >
             <div class="hotel-info">
@@ -942,7 +998,7 @@ $preselectedHotelId = isset($_GET['hotel_id']) ? (int) $_GET['hotel_id'] : 0;
   <!-- Modale de publication d'offre (réduite aux 2/3 et centrée) -->
   <div class="modal fade" id="modalPublierOffre" tabindex="-1" aria-labelledby="modalPublierOffreLabel" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
-      <form method="post" class="modal-content">
+      <form method="post" action="admin-publier-offre.php" class="modal-content">
         <div class="modal-header align-items-start">
           <div>
             <h5 class="modal-title mb-0" id="modalPublierOffreLabel">
@@ -956,11 +1012,12 @@ $preselectedHotelId = isset($_GET['hotel_id']) ? (int) $_GET['hotel_id'] : 0;
         <div class="modal-body">
           <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($_SESSION['csrf_token'], ENT_QUOTES, 'UTF-8') ?>">
           <input type="hidden" name="action" value="publier_offre">
+          <input type="hidden" name="q" id="memQ" value="">
+          <input type="hidden" name="f" id="memF" value="">
           <input type="hidden" name="hotel_id" id="offreHotelId" value="">
 
           <div class="mb-2">
-            <label for="type_chambre" class="form-label fw-semibold">Type de chambre *</label>
-            <select name="type_chambre" id="type_chambre" class="form-select" required>
+            <select name="type_chambre" id="type_chambre" class="form-select" aria-label="Type de chambre" required>
               <option value="">Choisir un type de chambre...</option>
               <?php foreach ($typesChambreAutorises as $typeOpt): ?>
                 <option value="<?= htmlspecialchars($typeOpt, ENT_QUOTES, 'UTF-8') ?>">
@@ -972,25 +1029,23 @@ $preselectedHotelId = isset($_GET['hotel_id']) ? (int) $_GET['hotel_id'] : 0;
 
           <div class="row g-2">
             <div class="col-6">
-              <label for="prix" class="form-label fw-semibold">Tarif (€) *</label>
-              <input type="number" step="0.01" min="1" name="prix" id="prix" class="form-control" placeholder="Ex. 85.00" required>
+              <input type="number" step="0.01" min="1" name="prix" id="prix" class="form-control" aria-label="Tarif en euros" placeholder="Tarif (€) * Ex. 85.00" required>
             </div>
             <div class="col-6">
-              <label for="statut" class="form-label fw-semibold">Statut</label>
-              <select name="statut" id="statut" class="form-select">
-                <option value="active" selected>Active</option>
-                <option value="inactive">Inactive</option>
+              <select name="statut" id="statut" class="form-select" aria-label="Statut">
+                <option value="active" selected>Statut : Active</option>
+                <option value="inactive">Statut : Inactive</option>
               </select>
             </div>
           </div>
 
           <div class="mt-2">
-            <label for="url_offre" class="form-label fw-semibold">Lien vers l'offre</label>
             <input
               type="url"
               name="url_offre"
               id="url_offre"
               class="form-control"
+              aria-label="Lien vers l'offre"
               placeholder="Coller ici le lien vers la page de votre offre"
             >
           </div>
@@ -1013,6 +1068,7 @@ $preselectedHotelId = isset($_GET['hotel_id']) ? (int) $_GET['hotel_id'] : 0;
   </div>
 
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="lavache-recherche.js"></script>
   <script>
     function syncLavacheNavHeight() {
       const nav = document.getElementById('lavacheMainNavbar');
@@ -1217,11 +1273,15 @@ $preselectedHotelId = isset($_GET['hotel_id']) ? (int) $_GET['hotel_id'] : 0;
       const terms = query ? query.split(' ') : [];
       const cards = document.querySelectorAll('#hotelsOfferList .hotel-row-card');
 
+      const textTest = window.lavacheCreerFiltre
+        ? window.lavacheCreerFiltre(Array.from(cards))(input ? input.value : '')
+        : null;
+
       cards.forEach(function (card) {
         const hay = normalize(card.getAttribute('data-search') || '');
         const hasActive = card.getAttribute('data-has-active') === '1';
 
-        const matchesText = terms.every(function (term) {
+        const matchesText = textTest ? textTest(card) : terms.every(function (term) {
           return hay.includes(term);
         });
 
@@ -1262,7 +1322,19 @@ $preselectedHotelId = isset($_GET['hotel_id']) ? (int) $_GET['hotel_id'] : 0;
       searchInput?.focus();
     });
 
+    // Avant l'envoi : mémoriser la recherche et le filtre pour les retrouver après publication
+    modalEl?.querySelector('form')?.addEventListener('submit', function () {
+      document.getElementById('memQ').value = searchInput ? searchInput.value : '';
+      document.getElementById('memF').value = currentOfferFilter;
+    });
+
     window.addEventListener('DOMContentLoaded', function () {
+      // Retour après publication : retrouver la recherche (ex. « Lyon ») et le filtre
+      currentOfferFilter = <?= json_encode($filtreMem) ?>;
+      document.querySelectorAll('.filter-pill').forEach(function (p) {
+        p.classList.toggle('active', (p.getAttribute('data-offer-filter') || 'all') === currentOfferFilter);
+      });
+      filterHotelsList();
       refreshAdsLayout();
       <?php if ($preselectedHotelId > 0): ?>
       const targetBtn = document.querySelector('.btn-open-offre-modal[data-hotel-id="<?= $preselectedHotelId ?>"]');

@@ -55,23 +55,46 @@ if ($search !== '') {
     }
 }
 
-// Au plus 300 hôtels par page : les hôtels avec une offre du jour passent en premier.
-$stmtH = $pdo->prepare("
-    SELECT " . implode(', ', array_map(static fn($f) => 'h.' . $f, ["id", "nom", "adresse", "code_postal", "ville"])) . ",
-           " . (!empty($hotelColumns['etoiles']) ? "h.etoiles" : "0") . " AS etoiles,
-           " . (!empty($hotelColumns['telephone']) ? "h.telephone" : "''") . " AS telephone,
-           " . (!empty($hotelColumns['email']) ? "h.email" : "''") . " AS email,
-           " . (!empty($hotelColumns['url']) ? "h.url" : "''") . " AS url,
-           (SELECT o.id FROM offres o WHERE o.hotel_id = h.id AND o.statut = 'active' AND DATE(o.created_at) = :today ORDER BY o.id DESC LIMIT 1) AS offre_id,
-           (SELECT o.code_suivi FROM offres o WHERE o.hotel_id = h.id AND o.statut = 'active' AND DATE(o.created_at) = :today2 ORDER BY o.id DESC LIMIT 1) AS code_suivi
-    FROM hotels h
-    {$where}
-    ORDER BY (offre_id IS NULL) ASC, h.nom ASC
-    LIMIT 300
-");
-$params[':today2'] = $today;
-$stmtH->execute($params);
-$hotels = $stmtH->fetchAll();
+$chargerHotels = function (string $where, array $params) use ($pdo, $hotelColumns, $today): array {
+    // Au plus 300 hôtels par page : les hôtels avec une offre du jour passent en premier.
+    $stmtH = $pdo->prepare("
+        SELECT " . implode(', ', array_map(static fn($f) => 'h.' . $f, ["id", "nom", "adresse", "code_postal", "ville"])) . ",
+               " . (!empty($hotelColumns['etoiles']) ? "h.etoiles" : "0") . " AS etoiles,
+               " . (!empty($hotelColumns['telephone']) ? "h.telephone" : "''") . " AS telephone,
+               " . (!empty($hotelColumns['email']) ? "h.email" : "''") . " AS email,
+               " . (!empty($hotelColumns['url']) ? "h.url" : "''") . " AS url,
+               (SELECT o.id FROM offres o WHERE o.hotel_id = h.id AND o.statut = 'active' AND DATE(o.created_at) = :today ORDER BY o.id DESC LIMIT 1) AS offre_id,
+               (SELECT o.code_suivi FROM offres o WHERE o.hotel_id = h.id AND o.statut = 'active' AND DATE(o.created_at) = :today2 ORDER BY o.id DESC LIMIT 1) AS code_suivi
+        FROM hotels h
+        {$where}
+        ORDER BY (offre_id IS NULL) ASC, h.nom ASC
+        LIMIT 300
+    ");
+    $params[':today2'] = $today;
+    $stmtH->execute($params);
+    return $stmtH->fetchAll();
+};
+
+// Saisie = nom de ville : uniquement les hôtels de cette ville
+$hotels = null;
+if ($search !== '') {
+    $viRecherche = lavacheDetecterVille($pdo, $search);
+    if ($viRecherche !== null) {
+        [$fragVille, $paramsVille] = lavacheFiltreVille($viRecherche, false);
+        $paramsVille[':today'] = $today;
+        try {
+            $rowsVille = $chargerHotels('WHERE ' . $fragVille, $paramsVille);
+            if (!empty($rowsVille)) {
+                $hotels = $rowsVille;
+            }
+        } catch (Throwable $e) {
+            $hotels = null;
+        }
+    }
+}
+if ($hotels === null) {
+    $hotels = $chargerHotels($where, $params);
+}
 
 $shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' : 'http')
            . '://' . ($_SERVER['HTTP_HOST'] ?? 'localhost')
@@ -768,7 +791,8 @@ $shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' :
 
           $searchBlob = mb_strtolower(cleanHotelText($nom . ' ' . $addr), 'UTF-8');
         ?>
-        <div class="hotel-row-card dash-row" data-search="<?= htmlspecialchars($searchBlob, ENT_QUOTES, 'UTF-8') ?>">
+        <div class="hotel-row-card dash-row" data-search="<?= htmlspecialchars($searchBlob, ENT_QUOTES, 'UTF-8') ?>"
+             data-ville="<?= htmlspecialchars(mb_strtolower(trim((string) ($h['ville'] ?? '')), 'UTF-8'), ENT_QUOTES, 'UTF-8') ?>">
           <div class="hotel-info">
             <div class="hotel-line-1">
               <span class="hotel-name"><?= htmlspecialchars($nom, ENT_QUOTES, 'UTF-8') ?></span><?php if ($etoiles > 0): ?><span class="hotel-stars"><?= str_repeat('★', $etoiles) ?></span><?php endif; ?>
@@ -876,6 +900,7 @@ $shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' :
   </div>
 
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="lavache-recherche.js"></script>
   <script>
     function getFormattedFrenchDateTime() {
       const now = new Date();
@@ -1002,9 +1027,13 @@ $shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' :
       const cards = Array.from(document.querySelectorAll('#lavacheMainContent .dash-row'));
       let visibleCount = 0;
 
+      const textTest = window.lavacheCreerFiltre
+        ? window.lavacheCreerFiltre(cards)(document.getElementById('searchInput')?.value || '')
+        : null;
+
       cards.forEach(card => {
         const hay = normalize(card.dataset.search || '');
-        const ok = terms.length === 0 || terms.every(part => hay.includes(part));
+        const ok = terms.length === 0 || (textTest ? textTest(card) : terms.every(part => hay.includes(part)));
         card.classList.toggle('is-hidden', !ok);
         if (ok) visibleCount += 1;
       });

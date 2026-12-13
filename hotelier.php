@@ -399,7 +399,7 @@ $nbHotels = count($hotels);
 
     .dash-row {
       display: grid;
-      grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr) auto;
+      grid-template-columns: minmax(0, 1.45fr) auto auto;
       align-items: center;
       gap: 0.5rem 0.75rem;
       background: #fff;
@@ -498,8 +498,19 @@ $nbHotels = count($hotels);
 
     .col-mid {
       min-width: 0;
-      text-align: right;
-      line-height: 1.28;
+      display: flex;
+      align-items: center;
+      justify-content: flex-end;
+      gap: 0.35rem;
+    }
+    .act-contact {
+      background: #fff;
+      color: #495057;
+    }
+    .act-contact.is-off {
+      opacity: 0.35;
+      cursor: default;
+      pointer-events: none;
     }
     .contact-line {
       font-size: 0.74rem;
@@ -547,12 +558,13 @@ $nbHotels = count($hotels);
     }
     .act-offer {
       width: auto;
-      padding: 0 0.6rem;
+      padding: 0 0.5rem;
       height: 32px;
       background: #198754;
       color: #fff;
-      font-size: 0.78rem;
-      font-weight: 600;
+      font-size: 0.72rem;
+      font-weight: 400;
+      letter-spacing: -0.01em;
       gap: 0.28rem;
       white-space: nowrap;
       border: 1px solid #157347;
@@ -619,13 +631,17 @@ $nbHotels = count($hotels);
         padding: 0.45rem 0.55rem 0.75rem;
       }
       .dash-row {
-        grid-template-columns: minmax(0, 1fr) auto;
+        grid-template-columns: auto minmax(0, 1fr);
+        grid-template-areas:
+          "left left"
+          "mid actions";
+        max-height: none;
         padding: 0.48rem 0.6rem;
         gap: 0.45rem;
       }
-      .col-mid {
-        display: none;
-      }
+      .dash-row .col-left { grid-area: left; }
+      .dash-row .col-mid { grid-area: mid; }
+      .dash-row .actions { grid-area: actions; justify-content: flex-end; }
       .toolbar-actions-row {
         gap: 0.22rem;
       }
@@ -737,36 +753,34 @@ $nbHotels = count($hotels);
             </div>
 
             <div class="col-mid">
-              <div class="contact-line">
-                <?php if ($tel !== ''): ?>
-                  <a href="tel:<?= htmlspecialchars($tel, ENT_QUOTES, 'UTF-8') ?>">
-                    <i class="bi bi-telephone me-1"></i><?= htmlspecialchars($tel, ENT_QUOTES, 'UTF-8') ?>
-                  </a>
-                <?php else: ?>
-                  <span class="text-muted">—</span>
-                <?php endif; ?>
-              </div>
-              <div class="contact-line contact-mail" title="<?= htmlspecialchars($mail, ENT_QUOTES, 'UTF-8') ?>">
-                <?php if ($mail !== ''): ?>
-                  <a href="mailto:<?= htmlspecialchars($mail, ENT_QUOTES, 'UTF-8') ?>">
-                    <i class="bi bi-envelope me-1"></i><?= htmlspecialchars($mail, ENT_QUOTES, 'UTF-8') ?>
-                  </a>
-                <?php else: ?>
-                  <span>—</span>
-                <?php endif; ?>
-              </div>
+              <?php if ($tel !== ''): ?>
+                <a class="act act-contact" href="tel:<?= htmlspecialchars(preg_replace('/[^\d+]/', '', $tel), ENT_QUOTES, 'UTF-8') ?>"
+                   title="Appeler : <?= htmlspecialchars($tel, ENT_QUOTES, 'UTF-8') ?>" aria-label="Appeler l'hôtel">
+                  <i class="bi bi-telephone"></i>
+                </a>
+              <?php else: ?>
+                <span class="act act-contact is-off" title="Téléphone non renseigné"><i class="bi bi-telephone"></i></span>
+              <?php endif; ?>
+              <?php if ($mail !== ''): ?>
+                <a class="act act-contact" href="mailto:<?= htmlspecialchars($mail, ENT_QUOTES, 'UTF-8') ?>"
+                   title="Écrire à : <?= htmlspecialchars($mail, ENT_QUOTES, 'UTF-8') ?>" aria-label="Envoyer un e-mail à l'hôtel">
+                  <i class="bi bi-envelope"></i>
+                </a>
+              <?php else: ?>
+                <span class="act act-contact is-off" title="E-mail non renseigné"><i class="bi bi-envelope"></i></span>
+              <?php endif; ?>
             </div>
 
             <div class="actions">
+              <a class="act act-edit"
+                 href="ajouter-hotel.php?id=<?= $hid ?>"
+                 title="Modifier l'hôtel" aria-label="Modifier l'hôtel">
+                <i class="bi bi-pencil"></i>
+              </a>
               <a class="act act-offer"
                  href="admin-publier-offre.php?hotel_id=<?= $hid ?>"
                  title="Publier une offre pour cet hôtel">
-                <i class="bi bi-tag"></i> Offre
-              </a>
-              <a class="act act-edit"
-                 href="ajouter-hotel.php?id=<?= $hid ?>"
-                 title="Modifier l'hôtel">
-                <i class="bi bi-pencil"></i>
+                Publier une offre
               </a>
             </div>
           </article>
@@ -775,7 +789,7 @@ $nbHotels = count($hotels);
         <div id="noSearchResults" class="empty d-none">Aucune offre ne correspond à votre recherche.</div>
 
         <p class="text-muted small mt-3 mb-0 text-center">
-          Bouton <strong>Offre</strong> : ouvre le formulaire avec l’hôtel déjà sélectionné.
+          Bouton <strong>Publier une offre</strong> : ouvre le formulaire avec l’hôtel déjà sélectionné.
         </p>
       <?php endif; ?>
     </div>

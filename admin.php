@@ -258,12 +258,19 @@ foreach ($dernieresOffres as $row) {
       flex-shrink: 0;
     }
 
+    .nav-title-row {
+      display: flex;
+      align-items: center;
+      gap: 0.55rem;
+      min-width: 0;
+    }
+
     .toolbar-toggler {
-      width: 34px;
-      height: 34px;
+      width: 40px;
+      height: 24px;
       padding: 0;
       border: 1px solid #e2e8f0;
-      border-radius: 0.65rem;
+      border-radius: 0.35rem;
       background: #f8fafc;
       color: #2c2c2c;
       display: inline-flex;
@@ -287,7 +294,8 @@ foreach ($dernieresOffres as $row) {
       display: none;
       position: absolute;
       top: calc(100% + 0.35rem);
-      right: 0;
+      left: 0;
+      right: auto;
       width: max-content;
       min-width: 145px;
       max-width: 230px;
@@ -774,8 +782,9 @@ foreach ($dernieresOffres as $row) {
         font-size: 0.74rem;
       }
       .toolbar-toggler {
-        width: 30px;
-        height: 30px;
+        width: 36px;
+        height: 22px;
+        font-size: 1rem;
       }
       .stats-strip {
         gap: 0.25rem;
@@ -808,7 +817,47 @@ foreach ($dernieresOffres as $row) {
       </a>
 
       <div class="nav-live-info" id="navLiveInfo">
-        <span class="nav-live-sub">Tableau de Bord</span>
+        <div class="nav-title-row">
+          <span class="nav-live-sub">Tableau de Bord</span>
+          <div class="toolbar-menu-wrap" id="toolbarMenuWrap">
+            <button type="button" class="toolbar-toggler" id="toolbarMenuToggle"
+                    aria-label="Ouvrir le menu" aria-expanded="false" aria-controls="toolbarMenuPanel">
+              <i class="bi bi-list"></i>
+            </button>
+
+            <div class="toolbar-menu-panel" id="toolbarMenuPanel" role="menu">
+              <a href="utilisateur.php" class="toolbar-menu-link" role="menuitem">Offres du jour</a>
+              <a href="hotelier.php" class="toolbar-menu-link" role="menuitem">Espace Hôtelier</a>
+              <a href="mes-reservations.php" class="toolbar-menu-link" role="menuitem">Réservations</a>
+
+              <button type="button" class="toolbar-menu-item" id="adminSubmenuToggle"
+                      aria-expanded="false" aria-controls="adminSubmenu">
+                <span>Admin</span>
+                <i class="bi bi-chevron-down ms-1" style="font-size: 0.72rem;"></i>
+              </button>
+              <div class="toolbar-submenu" id="adminSubmenu">
+                <a href="admin.php" class="toolbar-submenu-link" role="menuitem">Tableau de bord</a>
+                <a href="hotels.php" class="toolbar-submenu-link" role="menuitem">Hôtels</a>
+                <a href="ajouter-hotel.php" class="toolbar-submenu-link" role="menuitem">Ajouter un hôtel</a>
+                <a href="admin-publier-offre.php" class="toolbar-submenu-link" role="menuitem">Publier une offre</a>
+                <a href="admin_commissions.php" class="toolbar-submenu-link" role="menuitem">Commissions</a>
+                <a href="admin-valider-vente.php" class="toolbar-submenu-link" role="menuitem">Valider une vente</a>
+              </div>
+
+              <div class="toolbar-menu-divider"></div>
+
+              <?php if ($isLoggedIn): ?>
+                <div class="toolbar-menu-account">
+                  <i class="bi bi-person-circle"></i>
+                  <span><?= htmlspecialchars($userLabel, ENT_QUOTES, 'UTF-8') ?></span>
+                </div>
+                <a href="logout.php" class="toolbar-menu-link" role="menuitem">Déconnexion</a>
+              <?php else: ?>
+                <a href="login.php" class="toolbar-menu-link" role="menuitem">Connexion</a>
+              <?php endif; ?>
+            </div>
+          </div>
+        </div>
         <span class="nav-live-date" id="navDateLine">Jeudi 3 décembre | 23:32:00</span>
       </div>
 
@@ -819,45 +868,6 @@ foreach ($dernieresOffres as $row) {
           <button type="button" class="search-play" id="searchPlay" title="Rechercher">
             <i class="bi bi-play-fill"></i>
           </button>
-        </div>
-
-        <div class="toolbar-menu-wrap" id="toolbarMenuWrap">
-          <button type="button" class="toolbar-toggler" id="toolbarMenuToggle"
-                  aria-label="Ouvrir le menu" aria-expanded="false" aria-controls="toolbarMenuPanel">
-            <i class="bi bi-list"></i>
-          </button>
-
-          <div class="toolbar-menu-panel" id="toolbarMenuPanel" role="menu">
-            <a href="utilisateur.php" class="toolbar-menu-link" role="menuitem">Offres du jour</a>
-            <a href="hotelier.php" class="toolbar-menu-link" role="menuitem">Espace Hôtelier</a>
-            <a href="mes-reservations.php" class="toolbar-menu-link" role="menuitem">Réservations</a>
-
-            <button type="button" class="toolbar-menu-item" id="adminSubmenuToggle"
-                    aria-expanded="false" aria-controls="adminSubmenu">
-              <span>Admin</span>
-              <i class="bi bi-chevron-down ms-1" style="font-size: 0.72rem;"></i>
-            </button>
-            <div class="toolbar-submenu" id="adminSubmenu">
-              <a href="admin.php" class="toolbar-submenu-link" role="menuitem">Tableau de bord</a>
-              <a href="hotels.php" class="toolbar-submenu-link" role="menuitem">Hôtels</a>
-              <a href="ajouter-hotel.php" class="toolbar-submenu-link" role="menuitem">Ajouter un hôtel</a>
-              <a href="admin-publier-offre.php" class="toolbar-submenu-link" role="menuitem">Publier une offre</a>
-              <a href="admin_commissions.php" class="toolbar-submenu-link" role="menuitem">Commissions</a>
-              <a href="admin-valider-vente.php" class="toolbar-submenu-link" role="menuitem">Valider une vente</a>
-            </div>
-
-            <div class="toolbar-menu-divider"></div>
-
-            <?php if ($isLoggedIn): ?>
-              <div class="toolbar-menu-account">
-                <i class="bi bi-person-circle"></i>
-                <span><?= htmlspecialchars($userLabel, ENT_QUOTES, 'UTF-8') ?></span>
-              </div>
-              <a href="logout.php" class="toolbar-menu-link" role="menuitem">Déconnexion</a>
-            <?php else: ?>
-              <a href="login.php" class="toolbar-menu-link" role="menuitem">Connexion</a>
-            <?php endif; ?>
-          </div>
         </div>
       </div>
     </div>

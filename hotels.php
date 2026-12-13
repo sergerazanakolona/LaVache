@@ -63,6 +63,18 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'publi
         $prixRaw     = str_replace(',', '.', trim((string) ($_POST['prix'] ?? '0')));
         $prix        = (float) $prixRaw;
         $statut      = ($_POST['statut'] ?? 'active') === 'inactive' ? 'inactive' : 'active';
+        $urlOffreRaw = trim((string) ($_POST['url_offre'] ?? ''));
+
+        $urlOffreValide = null;
+        $urlOffreInvalide = false;
+        if ($urlOffreRaw !== '') {
+            $scheme = strtolower((string) parse_url($urlOffreRaw, PHP_URL_SCHEME));
+            if (filter_var($urlOffreRaw, FILTER_VALIDATE_URL) && in_array($scheme, ['http', 'https'], true)) {
+                $urlOffreValide = $urlOffreRaw;
+            } else {
+                $urlOffreInvalide = true;
+            }
+        }
 
         $stmtHotel = $pdo->prepare("SELECT id, nom FROM hotels WHERE id = :id LIMIT 1");
         $stmtHotel->execute([':id' => $hotelId]);
@@ -74,9 +86,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'publi
         } elseif (!in_array($typeChambre, $typesChambreAutorises, true) || $prix <= 0) {
             $flashMessage = "Veuillez sélectionner un type de chambre valide et saisir un tarif supérieur à 0 €.";
             $flashType = 'warning';
+        } elseif ($urlOffreInvalide) {
+            $flashMessage = "Le lien vers l'offre doit être une URL valide commençant par http:// ou https://.";
+            $flashType = 'warning';
         } else {
             $res = lavachePublierOffre(
-                $pdo, $hotelId, $typeChambre, $prix, null, $statut,
+                $pdo, $hotelId, $typeChambre, $prix, $urlOffreValide, $statut,
                 !empty($isAdmin), (int) ($_SESSION['user_id'] ?? 0)
             );
             if ($res['ok']) {
@@ -99,6 +114,31 @@ $hotels = $pdo->query("
     FROM hotels
     ORDER BY nom ASC
 ")->fetchAll();
+
+// Chargement des offres existantes par hôtel (pour badge + aperçu dans la modale)
+$offresParHotel = [];
+try {
+    $urlSelect = !empty($offreColumns['url_offre']) ? "url_offre" : "NULL AS url_offre";
+    $orderBy   = !empty($offreColumns['created_at']) ? "created_at DESC, id DESC" : "id DESC";
+    $offresStmt = $pdo->query("
+        SELECT id, hotel_id, type_chambre, prix, statut, {$urlSelect}
+        FROM offres
+        ORDER BY {$orderBy}
+    ");
+    foreach ($offresStmt->fetchAll() as $off) {
+        $hId = (int) $off['hotel_id'];
+        $offresParHotel[$hId][] = [
+            'id'           => (int) $off['id'],
+            'type_chambre' => (string) $off['type_chambre'],
+            'prix'         => (float) $off['prix'],
+            'statut'       => (string) $off['statut'],
+            'url_offre'    => $off['url_offre'] !== null ? (string) $off['url_offre'] : '',
+        ];
+    }
+} catch (Throwable $e) {
+    $offresParHotel = [];
+}
+
 ?>
 <!DOCTYPE html>
 <html lang="fr">
@@ -542,6 +582,133 @@ $hotels = $pdo->query("
       margin-top: 0.2rem;
     }
 
+    /* Modale réduite aux 2/3 (~330px vs 500px standard) et centrée */
+    #modalPublierOffre .modal-dialog {
+      max-width: 380px;
+      width: calc(100% - 1.5rem);
+      margin: 0.75rem auto;
+    }
+    #modalPublierOffre .modal-content {
+      border-radius: 0.85rem;
+      box-shadow: 0 10px 28px rgba(0, 0, 0, 0.22);
+    }
+    #modalPublierOffre .modal-header {
+      position: relative;
+      justify-content: center;
+      text-align: center;
+      padding: 0.65rem 2.2rem 0.45rem;
+    }
+    #modalPublierOffre .modal-header .btn-close {
+      position: absolute;
+      top: 0.7rem;
+      right: 0.7rem;
+      margin: 0;
+    }
+    #modalPublierOffre .modal-title {
+      font-size: 0.98rem;
+      line-height: 1.2;
+    }
+    #modalPublierOffre .modal-hotel-address {
+      font-size: 0.76rem;
+      color: #4b5563;
+      margin-top: 0.15rem;
+      line-height: 1.25;
+    }
+    #modalPublierOffre .modal-body {
+      padding: 0.55rem 0.85rem 0.7rem;
+      font-size: 0.85rem;
+    }
+    #modalPublierOffre .form-label {
+      font-size: 0.78rem;
+      margin-bottom: 0.25rem;
+    }
+    /* Champs : texte gris foncé, Verdana 12 px, contour comme l'ancien code promo */
+    #modalPublierOffre .form-select,
+    #modalPublierOffre .form-control {
+      font-family: Verdana, Geneva, sans-serif;
+      font-size: 12px;
+      font-weight: 400;
+      color: #495057;
+      background-color: #f8f9fa;
+      border: 1px dashed #ced4da;
+      border-radius: 0.45rem;
+      box-shadow: none;
+      padding: 0.32rem 0.5rem;
+    }
+    #modalPublierOffre .form-select:focus,
+    #modalPublierOffre .form-control:focus {
+      border-color: #6c757d;
+      box-shadow: none;
+    }
+    #modalPublierOffre .form-control::placeholder {
+      font-family: Verdana, Geneva, sans-serif;
+      font-size: 12px;
+      font-weight: 400;
+      color: #495057;
+      opacity: 1;
+    }
+    #modalPublierOffre .form-select option {
+      font-family: Verdana, Geneva, sans-serif;
+      font-size: 12px;
+      font-weight: 400;
+      color: #212529;
+    }
+    #modalPublierOffre .modal-footer {
+      padding: 0.45rem 0.85rem 0.65rem;
+      gap: 0.4rem;
+    }
+    #modalPublierOffre .modal-footer .btn {
+      font-size: 0.8rem;
+      padding: 0.32rem 0.65rem;
+    }
+
+    /* Aperçu des offres existantes dans la modale */
+    .existing-offers-box {
+      margin-top: 0.65rem;
+      padding-top: 0.55rem;
+      border-top: 1px dashed #cbd5e1;
+    }
+    .existing-offers-title {
+      font-size: 0.74rem;
+      font-weight: 600;
+      color: #374151;
+      margin-bottom: 0.3rem;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+    .existing-offers-list {
+      max-height: 110px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 0.25rem;
+    }
+    .existing-offer-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 0.4rem;
+      background: #f8fafc;
+      border: 1px solid #e2e8f0;
+      border-radius: 0.4rem;
+      padding: 0.22rem 0.45rem;
+      font-size: 0.74rem;
+    }
+    .existing-offer-status {
+      font-size: 0.66rem;
+      padding: 0.08rem 0.35rem;
+      border-radius: 999px;
+    }
+    .existing-offer-status.active {
+      background: #d1fae5;
+      color: #065f46;
+    }
+    .existing-offer-status.inactive {
+      background: #fee2e2;
+      color: #991b1b;
+    }
+
     @media (max-width: 576px) {
       .navbar.lavache-navbar {
         min-height: 58px;
@@ -669,7 +836,8 @@ $hotels = $pdo->query("
           );
           $searchBlob = mb_strtolower(trim($nom . ' ' . ($h['adresse'] ?? '') . ' ' . ($h['code_postal'] ?? '') . ' ' . ($h['ville'] ?? '')), 'UTF-8');
         ?>
-        <div class="hotel-row-card dash-row" data-search="<?= htmlspecialchars($searchBlob, ENT_QUOTES, 'UTF-8') ?>">
+        <div class="hotel-row-card dash-row" data-search="<?= htmlspecialchars($searchBlob, ENT_QUOTES, 'UTF-8') ?>"
+             data-ville="<?= htmlspecialchars(mb_strtolower(trim((string) ($h['ville'] ?? '')), 'UTF-8'), ENT_QUOTES, 'UTF-8') ?>">
           <div class="hotel-info">
             <div class="hotel-line-1">
               <span class="hotel-name"><?= htmlspecialchars($nom, ENT_QUOTES, 'UTF-8') ?></span><?php if ($etoiles > 0): ?><span class="hotel-stars"><?= str_repeat('★', $etoiles) ?></span><?php endif; ?>
@@ -680,12 +848,11 @@ $hotels = $pdo->query("
           <button
             type="button"
             class="btn btn-publier-offre btn-open-offre-modal"
-            data-bs-toggle="modal"
-            data-bs-target="#modalPublierOffre"
             data-hotel-id="<?= $hid ?>"
             data-hotel-nom="<?= htmlspecialchars($nom, ENT_QUOTES, 'UTF-8') ?>"
             data-hotel-etoiles="<?= $etoiles ?>"
             data-hotel-adresse="<?= htmlspecialchars($addr, ENT_QUOTES, 'UTF-8') ?>"
+            data-hotel-offres="<?= htmlspecialchars(json_encode($offresParHotel[$hid] ?? [], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), ENT_QUOTES, 'UTF-8') ?>"
           >publier une offre</button>
         </div>
       <?php endforeach; ?>
@@ -695,15 +862,15 @@ $hotels = $pdo->query("
     <?php endif; ?>
   </div>
 
-  <!-- Modale de publication d'offre -->
+  <!-- Modale de publication d'offre (réduite aux 2/3 et centrée) -->
   <div class="modal fade" id="modalPublierOffre" tabindex="-1" aria-labelledby="modalPublierOffreLabel" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
-      <form method="post" class="modal-content">
+      <form method="post" action="hotels.php" class="modal-content">
         <div class="modal-header align-items-start">
           <div>
             <h5 class="modal-title mb-0" id="modalPublierOffreLabel">
               <span id="offreHotelNom" class="text-danger" style="text-transform: lowercase; font-variant: small-caps;"></span>
-              <span id="offreHotelEtoiles" class="ms-1" style="color: #f59f00; font-size: 0.95rem;"></span>
+              <span id="offreHotelEtoiles" class="ms-1" style="color: #f59f00; font-size: 0.88rem;"></span>
             </h5>
             <div id="offreHotelAdresse" class="modal-hotel-address"></div>
           </div>
@@ -714,9 +881,8 @@ $hotels = $pdo->query("
           <input type="hidden" name="action" value="publier_offre">
           <input type="hidden" name="hotel_id" id="offreHotelId" value="">
 
-          <div class="mb-3">
-            <label for="type_chambre" class="form-label fw-semibold">Type de chambre *</label>
-            <select name="type_chambre" id="type_chambre" class="form-select" required>
+          <div class="mb-2">
+            <select name="type_chambre" id="type_chambre" class="form-select" aria-label="Type de chambre" required>
               <option value="">Choisir un type de chambre...</option>
               <?php foreach ($typesChambreAutorises as $typeOpt): ?>
                 <option value="<?= htmlspecialchars($typeOpt, ENT_QUOTES, 'UTF-8') ?>">
@@ -727,20 +893,38 @@ $hotels = $pdo->query("
           </div>
 
           <div class="row g-2">
-            <div class="col-sm-6">
-              <label for="prix" class="form-label fw-semibold">Tarif dernière minute (€) *</label>
-              <input type="number" step="0.01" min="1" name="prix" id="prix" class="form-control" placeholder="Ex. 85.00" required>
+            <div class="col-6">
+              <input type="number" step="0.01" min="1" name="prix" id="prix" class="form-control" aria-label="Tarif en euros" placeholder="Tarif (€) * Ex. 85.00" required>
             </div>
-            <div class="col-sm-6">
-              <label for="statut" class="form-label fw-semibold">Statut</label>
-              <select name="statut" id="statut" class="form-select">
-                <option value="active" selected>Active</option>
-                <option value="inactive">Inactive</option>
+            <div class="col-6">
+              <select name="statut" id="statut" class="form-select" aria-label="Statut">
+                <option value="active" selected>Statut : Active</option>
+                <option value="inactive">Statut : Inactive</option>
               </select>
             </div>
           </div>
+
+          <div class="mt-2">
+            <input
+              type="url"
+              name="url_offre"
+              id="url_offre"
+              class="form-control"
+              aria-label="Lien vers l'offre"
+              placeholder="Coller ici le lien vers la page de votre offre"
+            >
+          </div>
+
+          <!-- Aperçu des offres existantes -->
+          <div class="existing-offers-box" id="existingOffersBox">
+            <div class="existing-offers-title">
+              <span>Offres déjà enregistrées</span>
+              <span class="text-muted fw-normal" id="existingOffersCount">0</span>
+            </div>
+            <div class="existing-offers-list" id="existingOffersList"></div>
+          </div>
         </div>
-        <div class="modal-footer">
+        <div class="modal-footer justify-content-center">
           <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Annuler</button>
           <button type="submit" class="btn btn-success">Publier une offre</button>
         </div>
@@ -749,6 +933,7 @@ $hotels = $pdo->query("
   </div>
 
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="lavache-recherche.js"></script>
   <script>
     function syncLavacheNavHeight() {
       const nav = document.getElementById('lavacheMainNavbar');
@@ -813,16 +998,92 @@ $hotels = $pdo->query("
       }
     });
 
+    const modalEl = document.getElementById('modalPublierOffre');
+    const bsModal = modalEl ? new bootstrap.Modal(modalEl) : null;
+
+    function renderExistingOffers(offres) {
+      const countEl = document.getElementById('existingOffersCount');
+      const listEl = document.getElementById('existingOffersList');
+      if (!countEl || !listEl) return;
+
+      listEl.innerHTML = '';
+      countEl.textContent = offres.length;
+
+      if (!offres.length) {
+        const empty = document.createElement('div');
+        empty.className = 'text-muted fst-italic';
+        empty.style.fontSize = '0.73rem';
+        empty.textContent = 'Aucune offre publiée pour cet hôtel.';
+        listEl.appendChild(empty);
+        return;
+      }
+
+      offres.forEach(function (off) {
+        const row = document.createElement('div');
+        row.className = 'existing-offer-item';
+
+        const left = document.createElement('div');
+        left.className = 'text-truncate';
+        const prixFmt = Number(off.prix || 0).toLocaleString('fr-FR', {
+          minimumFractionDigits: 2,
+          maximumFractionDigits: 2
+        });
+        left.textContent = `${off.type_chambre} — ${prixFmt} €`;
+
+        const right = document.createElement('div');
+        right.className = 'd-inline-flex align-items-center gap-1 flex-shrink-0';
+
+        if (off.url_offre) {
+          const link = document.createElement('a');
+          link.href = off.url_offre;
+          link.target = '_blank';
+          link.rel = 'noopener noreferrer';
+          link.className = 'text-primary';
+          link.title = 'Ouvrir le lien de l’offre';
+          link.innerHTML = '<i class="bi bi-box-arrow-up-right"></i>';
+          right.appendChild(link);
+        }
+
+        const badge = document.createElement('span');
+        const isActive = off.statut === 'active';
+        badge.className = 'existing-offer-status ' + (isActive ? 'active' : 'inactive');
+        badge.textContent = isActive ? 'Active' : 'Inactive';
+        right.appendChild(badge);
+
+        row.appendChild(left);
+        row.appendChild(right);
+        listEl.appendChild(row);
+      });
+    }
+
+    function openOfferModalFromBtn(btn) {
+      const nbEtoiles = parseInt(btn.getAttribute('data-hotel-etoiles') || '0', 10);
+      const adresse = btn.getAttribute('data-hotel-adresse') || '';
+      let offres = [];
+      try {
+        offres = JSON.parse(btn.getAttribute('data-hotel-offres') || '[]');
+      } catch (e) {
+        offres = [];
+      }
+
+      document.getElementById('offreHotelId').value = btn.getAttribute('data-hotel-id') || '';
+      document.getElementById('offreHotelNom').textContent = btn.getAttribute('data-hotel-nom') || '';
+      document.getElementById('offreHotelEtoiles').textContent = nbEtoiles > 0 ? '★'.repeat(nbEtoiles) : '';
+      document.getElementById('offreHotelAdresse').textContent = adresse !== '' ? adresse : 'Adresse non renseignée';
+      document.getElementById('type_chambre').selectedIndex = 0;
+      document.getElementById('prix').value = '';
+      document.getElementById('statut').value = 'active';
+      document.getElementById('url_offre').value = '';
+
+      renderExistingOffers(offres);
+
+      if (bsModal) bsModal.show();
+      setTimeout(() => document.getElementById('type_chambre')?.focus(), 200);
+    }
+
     document.querySelectorAll('.btn-open-offre-modal').forEach(function (btn) {
       btn.addEventListener('click', function () {
-        const nbEtoiles = parseInt(btn.getAttribute('data-hotel-etoiles') || '0', 10);
-        const adresse = btn.getAttribute('data-hotel-adresse') || '';
-        document.getElementById('offreHotelId').value = btn.getAttribute('data-hotel-id') || '';
-        document.getElementById('offreHotelNom').textContent = btn.getAttribute('data-hotel-nom') || '';
-        document.getElementById('offreHotelEtoiles').textContent = nbEtoiles > 0 ? '★'.repeat(nbEtoiles) : '';
-        document.getElementById('offreHotelAdresse').textContent = adresse !== '' ? adresse : 'Adresse non renseignée';
-        document.getElementById('type_chambre').selectedIndex = 0;
-        document.getElementById('type_chambre').focus();
+        openOfferModalFromBtn(btn);
       });
     });
 
@@ -865,9 +1126,13 @@ $hotels = $pdo->query("
       const cards = Array.from(document.querySelectorAll('#lavacheMainContent .dash-row'));
       let visibleCount = 0;
 
+      const textTest = window.lavacheCreerFiltre
+        ? window.lavacheCreerFiltre(cards)(document.getElementById('searchInput')?.value || '')
+        : null;
+
       cards.forEach(card => {
         const hay = normalize(card.dataset.search || '');
-        const ok = terms.length === 0 || terms.every(part => hay.includes(part));
+        const ok = terms.length === 0 || (textTest ? textTest(card) : terms.every(part => hay.includes(part)));
         card.classList.toggle('is-hidden', !ok);
         if (ok) visibleCount += 1;
       });

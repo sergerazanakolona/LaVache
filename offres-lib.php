@@ -123,3 +123,90 @@ function lavacheEnregistrerClic(PDO $pdo, int $offreId, int $hotelId): void
         error_log('lavacheEnregistrerClic : ' . $e->getMessage());
     }
 }
+
+// ---------------------------------------------------------------------
+// Recherche : si la saisie contient le nom d'une ville connue (« Grenoble »),
+// on ne renvoie que les hôtels de cette ville (pas ceux d'une « rue de Grenoble »).
+// ---------------------------------------------------------------------
+function lavacheNormaliserTexte(string $s): string
+{
+    $s = mb_strtolower($s, 'UTF-8');
+    $s = strtr($s, [
+        'à' => 'a', 'â' => 'a', 'ä' => 'a', 'á' => 'a', 'ã' => 'a', 'å' => 'a',
+        'ç' => 'c', 'é' => 'e', 'è' => 'e', 'ê' => 'e', 'ë' => 'e',
+        'î' => 'i', 'ï' => 'i', 'í' => 'i', 'ì' => 'i',
+        'ô' => 'o', 'ö' => 'o', 'ó' => 'o', 'ò' => 'o', 'õ' => 'o',
+        'ù' => 'u', 'û' => 'u', 'ü' => 'u', 'ú' => 'u',
+        'ÿ' => 'y', 'ñ' => 'n', 'œ' => 'oe', 'æ' => 'ae',
+    ]);
+    return trim((string) preg_replace('/[^a-z0-9]+/', ' ', $s));
+}
+
+/** @return array{ville:string,variantes:string[],termes:string[]}|null */
+function lavacheDetecterVille(PDO $pdo, string $recherche): ?array
+{
+    $q = lavacheNormaliserTexte($recherche);
+    if (strlen($q) < 3) {
+        return null;
+    }
+    try {
+        $villes = $pdo->query("SELECT DISTINCT ville FROM hotels WHERE ville IS NOT NULL AND ville <> ''")
+                      ->fetchAll(PDO::FETCH_COLUMN);
+    } catch (Throwable $e) {
+        return null;
+    }
+
+    $padded = ' ' . $q . ' ';
+    $best = '';
+    $variantes = [];
+    foreach ($villes as $v) {
+        $n = lavacheNormaliserTexte((string) $v);
+        if ($n === '' || strpos($padded, ' ' . $n . ' ') === false) {
+            continue;
+        }
+        if (strlen($n) > strlen($best)) {
+            $best = $n;
+            $variantes = [(string) $v];
+        } elseif ($n === $best) {
+            $variantes[] = (string) $v;
+        }
+    }
+    if ($best === '') {
+        return null;
+    }
+    $reste = trim(str_replace(' ' . $best . ' ', ' ', $padded));
+    $termes = $reste === '' ? [] : array_values(array_filter(explode(' ', $reste)));
+
+    return ['ville' => $best, 'variantes' => $variantes, 'termes' => $termes];
+}
+
+/**
+ * Condition SQL « hôtel de cette ville + les autres mots de la saisie ».
+ * @return array{0:string,1:array<string,string>}  [fragment SQL, paramètres]
+ */
+function lavacheFiltreVille(array $vi, bool $avecTypeChambre = false): array
+{
+    $params = [];
+    $in = [];
+    foreach ($vi['variantes'] as $i => $v) {
+        $k = ':vil' . $i;
+        $in[] = $k;
+        $params[$k] = $v;
+    }
+    $sql = '(h.ville IN (' . implode(',', $in) . '))';
+
+    foreach ($vi['termes'] as $i => $t) {
+        $champs = ['h.nom', 'h.adresse', 'h.code_postal'];
+        if ($avecTypeChambre) {
+            $champs[] = 'o.type_chambre';
+        }
+        $ors = [];
+        foreach ($champs as $j => $col) {
+            $k = ':t' . $i . '_' . $j;
+            $ors[] = $col . ' LIKE ' . $k;
+            $params[$k] = '%' . $t . '%';
+        }
+        $sql .= ' AND (' . implode(' OR ', $ors) . ')';
+    }
+    return [$sql, $params];
+}

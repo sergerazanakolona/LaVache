@@ -111,6 +111,35 @@ if ($search !== '') {
     }
 }
 
+// Saisie = nom de ville : uniquement les hôtels de cette ville
+$offres = null;
+if ($search !== '') {
+    $viRecherche = lavacheDetecterVille($pdo, $search);
+    if ($viRecherche !== null) {
+        [$fragVille, $paramsVille] = lavacheFiltreVille($viRecherche, false);
+        try {
+            $stVille = $pdo->prepare("
+                SELECT o.*, h.nom, h.etoiles, h.adresse, h.code_postal, h.ville,
+                       h.telephone, h.email, h.logo, h.url
+                FROM offres o
+                JOIN hotels h ON o.hotel_id = h.id
+                WHERE o.statut = 'active'
+                  AND DATE(o.created_at) = '{$today}'
+                  AND {$fragVille}
+                ORDER BY o.created_at DESC
+            ");
+            $stVille->execute($paramsVille);
+            $rowsVille = $stVille->fetchAll();
+            if (!empty($rowsVille)) {
+                $offres = $rowsVille;
+            }
+        } catch (Throwable $e) {
+            $offres = null;
+        }
+    }
+}
+
+if ($offres === null) {
 $sql = "
     SELECT o.*, h.nom, h.etoiles, h.adresse, h.code_postal, h.ville,
            h.telephone, h.email, h.logo, h.url
@@ -151,6 +180,7 @@ try {
     $stmt = $pdo->prepare($sqlFallback);
     $stmt->execute($paramsFallback);
     $offres = $stmt->fetchAll();
+}
 }
 
 $shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' : 'http')
@@ -667,17 +697,20 @@ $shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' :
     }
     .modal-compact .modal-room-price {
       margin-top: 0.45rem;
-      padding: 0.35rem 0.5rem;
-      background: #fff5f5;
-      border-radius: 0.55rem;
-      font-size: 0.82rem;
-      color: #b02a37;
-      font-weight: 500;
+      padding: 0.3rem 0.5rem;
+      background: none;
+      border: 1px solid #f1aeb5;
+      border-radius: 0.45rem;
+      font-family: Verdana, Geneva, sans-serif;
+      font-size: 14px;
+      font-weight: 400;
+      color: #dc3545;
     }
     .modal-compact .modal-price {
-      font-size: 1.08rem;
-      font-weight: 700;
-      color: #b02a37;
+      font-family: Verdana, Geneva, sans-serif;
+      font-size: 14px;
+      font-weight: 400;
+      color: #dc3545;
       margin-left: 0.25rem;
     }
     .modal-compact .modal-actions {
@@ -692,6 +725,12 @@ $shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' :
       justify-content: center;
       align-items: center;
       gap: 0.55rem;
+    }
+    .modal-compact .modal-logo {
+      width: 30px;
+      height: 30px;
+      object-fit: contain;
+      margin-right: 0.15rem;
     }
     .modal-compact .modal-icon-btn {
       width: 34px;
@@ -719,15 +758,18 @@ $shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' :
       font-size: 0.73rem;
       color: #111;
       background: #f8f9fa;
-      border: 1px dashed #ced4da;
+      border: 0;
       border-radius: 0.45rem;
       padding: 0.2rem 0.5rem;
       display: inline-block;
     }
+    .modal-compact .modal-code strong { font-weight: 400; }
     .modal-compact .modal-direct {
       font-size: 0.68rem;
       color: #6c757d;
-      margin-top: 0.3rem;
+      margin-top: 0.1rem;
+      font-family: var(--bs-body-font-family, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif);
+      white-space: nowrap;
     }
 
     #splash {
@@ -788,6 +830,41 @@ $shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' :
       }
       .act-secondary { display: none; }
     }
+
+    .modal-compact .room-line {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-wrap: nowrap;
+      white-space: nowrap;
+      gap: 0.25rem 0.6rem;
+    }
+    .modal-compact .room-line .modal-price { margin-left: 0; }
+
+    /* « Réserver ▶ » : simple lien vert sous le tarif, sans case */
+    .modal-compact #mDirectBtn {
+      display: inline-block;
+      padding: 0 0.35rem;
+      background: #f8f9fa;
+      border: 1px dashed #ced4da;
+      border-radius: 0.4rem;
+      box-shadow: none;
+      line-height: 1.2;
+    }
+    .modal-compact #mDirectBtn:hover,
+    .modal-compact #mDirectBtn:focus {
+      background: #f8f9fa;
+      border-color: #146c43;
+    }
+    .modal-compact #mDirectBtn .btn-go {
+      font-family: Verdana, Geneva, sans-serif;
+      font-size: 14px;
+      font-weight: 400;
+      color: #146c43;
+      text-decoration: none;
+    }
+    .modal-compact #mDirectBtn .btn-go i { font-size: 1em; vertical-align: -0.1em; }
+
   </style>
 </head>
 <body>
@@ -997,21 +1074,24 @@ $shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' :
           </div>
           <div class="modal-addr" id="mAddr"></div>
           <div class="modal-room-price">
-            <span id="mType"></span>
-            <span class="modal-price" id="mPrice"></span>
+            <div class="room-line">
+              <span id="mType"></span>
+              <span class="modal-price" id="mPrice"></span>
+              <form method="post" action="utilisateur.php" target="_blank" class="m-0">
+                <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($_SESSION['csrf_token'], ENT_QUOTES, 'UTF-8') ?>">
+                <input type="hidden" name="action" value="reserver_direct">
+                <input type="hidden" name="offre_id" id="mOffreId" value="">
+                <button type="submit" id="mDirectBtn" class="btn btn-sm">
+                  <span class="btn-go">Réserver <i class="bi bi-play-fill"></i></span>
+                </button>
+              </form>
+            </div>
+            <div class="modal-direct">Tarif dernière minute valable aujourd'hui</div>
           </div>
 
           <div class="modal-actions">
-            <form method="post" action="utilisateur.php" target="_blank" class="w-100 m-0">
-              <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($_SESSION['csrf_token'], ENT_QUOTES, 'UTF-8') ?>">
-              <input type="hidden" name="action" value="reserver_direct">
-              <input type="hidden" name="offre_id" id="mOffreId" value="">
-              <button type="submit" id="mDirectBtn" class="btn btn-sm btn-success w-100 fw-semibold">
-                Réserver en direct
-              </button>
-            </form>
-
             <div class="modal-contact-icons">
+              <img src="vache.png" alt="LaVache" class="modal-logo">
               <a id="mShareLink" href="#" target="_blank" rel="noopener" class="modal-icon-btn" title="Partager l'offre">
                 <i class="bi bi-share"></i>
               </a>
@@ -1024,8 +1104,7 @@ $shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' :
             </div>
           </div>
 
-          <div class="modal-code">Code promo : <strong id="mCode"></strong></div>
-          <div class="modal-direct">Tarif dernière minute valable aujourd'hui</div>
+          <div class="modal-code" id="mCodeBox">Code promo : <strong id="mCode"></strong></div>
         </div>
       </div>
     </div>
@@ -1170,9 +1249,30 @@ $shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' :
       }
     }
 
-    // La recherche est gérée côté serveur (FULLTEXT + fallback LIKE).
-    // On conserve uniquement la mise en page des pubs.
-    refreshAdsLayout();
+
+    // Code promo : masqué s'il n'y en a pas
+    document.querySelectorAll('.btn-open-booking').forEach(function (btn) {
+      btn.addEventListener('click', function () {
+        const code = btn.getAttribute('data-code') || '';
+        const box = document.getElementById('mCodeBox');
+        if (box) { box.style.display = code !== '' ? '' : 'none'; }
+      });
+    });
+
+    // Au clic sur « Réserver en direct » : annonce de la redirection
+    (function () {
+      const btn = document.getElementById('mDirectBtn');
+      if (!btn) return;
+      const form = btn.closest('form');
+      const go = btn.querySelector('.btn-go');
+      const label = go ? go.innerHTML : '';
+      form.addEventListener('submit', function () {
+        if (go) { go.innerHTML = 'Redirection… <i class="bi bi-play-fill"></i>'; }
+        btn.disabled = true;
+        setTimeout(function () { if (go) { go.innerHTML = label; } btn.disabled = false; }, 4000);
+      });
+    })();
+
   </script>
 </body>
 </html>
