@@ -55,7 +55,12 @@ if ($search !== '') {
     }
 }
 
-$chargerHotels = function (string $where, array $params) use ($pdo, $hotelColumns, $today): array {
+// Ordre « mélangé » : les hôtels avec une offre du jour passent en premier, les autres
+// sont triés au hasard. Le mélange reste identique pendant toute la visite (pas de
+// changement au rechargement), mais diffère d'un visiteur à l'autre et d'un jour à l'autre.
+$graineOrdre = (int) sprintf('%u', crc32((session_id() ?: ($_SERVER['REMOTE_ADDR'] ?? '')) . '|' . $today));
+
+$chargerHotels = function (string $where, array $params) use ($pdo, $hotelColumns, $today, $graineOrdre): array {
     // Au plus 300 hôtels par page : les hôtels avec une offre du jour passent en premier.
     $stmtH = $pdo->prepare("
         SELECT " . implode(', ', array_map(static fn($f) => 'h.' . $f, ["id", "nom", "adresse", "code_postal", "ville"])) . ",
@@ -67,7 +72,7 @@ $chargerHotels = function (string $where, array $params) use ($pdo, $hotelColumn
                (SELECT o.code_suivi FROM offres o WHERE o.hotel_id = h.id AND o.statut = 'active' AND DATE(o.created_at) = :today2 ORDER BY o.id DESC LIMIT 1) AS code_suivi
         FROM hotels h
         {$where}
-        ORDER BY (offre_id IS NULL) ASC, h.nom ASC
+        ORDER BY (offre_id IS NULL) ASC, RAND({$graineOrdre})
         LIMIT 300
     ");
     $params[':today2'] = $today;

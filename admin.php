@@ -266,17 +266,17 @@ foreach ($dernieresOffres as $row) {
     }
 
     .toolbar-toggler {
-      width: 40px;
-      height: 24px;
+      width: 32px;
+      height: 16px;
       padding: 0;
-      border: 1px solid #e2e8f0;
-      border-radius: 0.35rem;
-      background: #f8fafc;
-      color: #2c2c2c;
+      border: 1px solid #d0d7de;
+      border-radius: 0.4rem;
+      background: #fff;
+      color: #1f2328;
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      font-size: 1.15rem;
+      font-size: 0.85rem;
       line-height: 1;
       cursor: pointer;
       flex-shrink: 0;
@@ -285,9 +285,9 @@ foreach ($dernieresOffres as $row) {
     .toolbar-toggler:hover,
     .toolbar-toggler:focus,
     .toolbar-toggler[aria-expanded="true"] {
-      background: #eff6ff;
-      color: #1d4ed8;
-      border-color: #bfdbfe;
+      background: #f6f8fa;
+      color: #000;
+      border-color: #adb5bd;
     }
 
     .toolbar-menu-panel {
@@ -782,9 +782,9 @@ foreach ($dernieresOffres as $row) {
         font-size: 0.74rem;
       }
       .toolbar-toggler {
-        width: 36px;
-        height: 22px;
-        font-size: 1rem;
+        width: 30px;
+        height: 15px;
+        font-size: 0.8rem;
       }
       .stats-strip {
         gap: 0.25rem;
@@ -822,7 +822,7 @@ foreach ($dernieresOffres as $row) {
           <div class="toolbar-menu-wrap" id="toolbarMenuWrap">
             <button type="button" class="toolbar-toggler" id="toolbarMenuToggle"
                     aria-label="Ouvrir le menu" aria-expanded="false" aria-controls="toolbarMenuPanel">
-              <i class="bi bi-list"></i>
+              <i class="bi bi-three-dots"></i>
             </button>
 
             <div class="toolbar-menu-panel" id="toolbarMenuPanel" role="menu">
