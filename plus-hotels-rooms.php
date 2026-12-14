@@ -68,8 +68,8 @@ $chargerHotels = function (string $where, array $params) use ($pdo, $hotelColumn
                " . (!empty($hotelColumns['telephone']) ? "h.telephone" : "''") . " AS telephone,
                " . (!empty($hotelColumns['email']) ? "h.email" : "''") . " AS email,
                " . (!empty($hotelColumns['url']) ? "h.url" : "''") . " AS url,
-               (SELECT o.id FROM offres o WHERE o.hotel_id = h.id AND o.statut = 'active' AND DATE(o.created_at) = :today ORDER BY o.id DESC LIMIT 1) AS offre_id,
-               (SELECT o.code_suivi FROM offres o WHERE o.hotel_id = h.id AND o.statut = 'active' AND DATE(o.created_at) = :today2 ORDER BY o.id DESC LIMIT 1) AS code_suivi
+               (SELECT o.id FROM offres o WHERE o.hotel_id = h.id AND o.statut = 'active' AND o.date_offre = :today ORDER BY o.id DESC LIMIT 1) AS offre_id,
+               (SELECT o.code_suivi FROM offres o WHERE o.hotel_id = h.id AND o.statut = 'active' AND o.date_offre = :today2 ORDER BY o.id DESC LIMIT 1) AS code_suivi
         FROM hotels h
         {$where}
         ORDER BY (offre_id IS NULL) ASC, RAND({$graineOrdre})

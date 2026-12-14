@@ -124,7 +124,7 @@ if ($goOffreId > 0) {
         JOIN hotels h ON h.id = o.hotel_id
         WHERE o.id = :offre_id
           AND o.statut = 'active'
-          AND DATE(o.created_at) = '{$today}'
+          AND o.date_offre = '{$today}'
         LIMIT 1
     ";
     $stmtTarget = $pdo->prepare($sqlTarget);
@@ -152,7 +152,7 @@ try {
         FROM offres o
         JOIN hotels h ON h.id = o.hotel_id
         WHERE o.statut = 'active'
-          AND DATE(o.created_at) = '{$today}'
+          AND o.date_offre = '{$today}'
           AND h.ville IS NOT NULL
           AND TRIM(h.ville) <> ''
         ORDER BY ville ASC
@@ -165,7 +165,7 @@ try {
 $selectedVille = trim((string) ($_GET['ville'] ?? ''));
 $searchQuery   = trim((string) ($_GET['q'] ?? ''));
 
-$where = ["o.statut = 'active'", "DATE(o.created_at) = '{$today}'"];
+$where = ["o.statut = 'active'", "o.date_offre = '{$today}'"];
 $params = [];
 
 if ($selectedVille !== '') {

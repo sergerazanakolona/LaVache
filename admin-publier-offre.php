@@ -57,7 +57,7 @@ if (!empty($_SESSION['flash_publier'])) {
     unset($_SESSION['flash_publier']);
 }
 
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'publier_offre') {
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && in_array(($_POST['action'] ?? ''), ['publier_offre', 'modifier_offre'], true)) {
     $token = $_POST['csrf_token'] ?? '';
     if (!hash_equals($_SESSION['csrf_token'], $token)) {
         $flashMessage = "Jeton de sécurité invalide. Veuillez réessayer.";
@@ -69,6 +69,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'publi
         $prix        = (float) $prixRaw;
         $statut      = ($_POST['statut'] ?? 'active') === 'inactive' ? 'inactive' : 'active';
         $urlOffreRaw = trim((string) ($_POST['url_offre'] ?? ''));
+        $dateOffrePost = lavacheDateOffreValide((string) ($_POST['date_offre'] ?? ''));
 
         $urlOffreValide = null;
         $urlOffreInvalide = false;
@@ -92,16 +93,31 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'publi
         if (!$hotelCible) {
             $flashMessage = "Hôtel introuvable.";
             $flashType = 'danger';
-        } elseif (!in_array($typeChambre, $typesChambreAutorises, true) || $prix <= 0) {
-            $flashMessage = "Veuillez sélectionner un type de chambre valide et saisir un tarif supérieur à 0 €.";
+        } elseif (!in_array($typeChambre, $typesChambreAutorises, true) || $prix < LAVACHE_PRIX_MIN) {
+            $flashMessage = "Veuillez sélectionner un type de chambre valide et saisir un tarif d'au moins 120 €.";
             $flashType = 'warning';
         } elseif ($urlOffreInvalide) {
             $flashMessage = "Le lien vers l'offre doit être une URL valide commençant par http:// ou https://.";
             $flashType = 'warning';
+        } elseif (($_POST['action'] ?? '') === 'modifier_offre') {
+            $res = lavacheModifierOffre(
+                $pdo, (int) ($_POST['offre_id'] ?? 0), $typeChambre, $prix, $urlOffreValide, $statut,
+                !empty($isAdmin), (int) ($_SESSION['user_id'] ?? 0)
+            );
+            if ($res['ok']) {
+                $flashMessage = "Offre <strong>" . htmlspecialchars($typeChambre, ENT_QUOTES, 'UTF-8') . "</strong> ("
+                    . number_format($prix, 2, ',', ' ') . " €) mise à jour pour <strong>"
+                    . htmlspecialchars((string) $hotelCible['nom'], ENT_QUOTES, 'UTF-8') . "</strong>."
+                    . " Code de suivi : <strong>" . htmlspecialchars((string) $res['code'], ENT_QUOTES, 'UTF-8') . "</strong>";
+            } else {
+                $flashMessage = htmlspecialchars($res['message'], ENT_QUOTES, 'UTF-8');
+                $flashType = 'danger';
+            }
         } else {
             $res = lavachePublierOffre(
                 $pdo, $hotelId, $typeChambre, $prix, $urlOffreValide, $statut,
-                !empty($isAdmin), (int) ($_SESSION['user_id'] ?? 0)
+                !empty($isAdmin), (int) ($_SESSION['user_id'] ?? 0),
+                $dateOffrePost
             );
             if ($res['ok']) {
                 $flashMessage = "Offre <strong>" . htmlspecialchars($typeChambre, ENT_QUOTES, 'UTF-8') . "</strong> ("
@@ -144,7 +160,7 @@ try {
     $urlSelect = !empty($offreColumns['url_offre']) ? "url_offre" : "NULL AS url_offre";
     $orderBy   = !empty($offreColumns['created_at']) ? "created_at DESC, id DESC" : "id DESC";
     $offresStmt = $pdo->query("
-        SELECT id, hotel_id, type_chambre, prix, statut, {$urlSelect}
+        SELECT id, hotel_id, type_chambre, prix, statut, date_offre, {$urlSelect}
         FROM offres
         ORDER BY {$orderBy}
     ");
@@ -155,6 +171,7 @@ try {
             'type_chambre' => (string) $off['type_chambre'],
             'prix'         => (float) $off['prix'],
             'statut'       => (string) $off['statut'],
+            'date_offre'   => (string) ($off['date_offre'] ?? ''),
             'url_offre'    => $off['url_offre'] !== null ? (string) $off['url_offre'] : '',
         ];
     }
@@ -760,6 +777,9 @@ $filtreMem    = in_array(($_GET['f'] ?? ''), ['with-active', 'without-active'], 
     }
 
     /* Aperçu des offres existantes dans la modale */
+    .existing-offer-item.is-editable { cursor: pointer; }
+    .existing-offer-item.is-editable:hover { background: #f1f3f5; }
+    .existing-offer-item.is-selected { background: #e9f7ef; outline: 1px solid #198754; }
     .existing-offers-box {
       margin-top: 0.65rem;
       padding-top: 0.55rem;
@@ -1011,7 +1031,8 @@ $filtreMem    = in_array(($_GET['f'] ?? ''), ['with-active', 'without-active'], 
         </div>
         <div class="modal-body">
           <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($_SESSION['csrf_token'], ENT_QUOTES, 'UTF-8') ?>">
-          <input type="hidden" name="action" value="publier_offre">
+          <input type="hidden" name="action" id="offreAction" value="publier_offre">
+          <input type="hidden" name="offre_id" id="offreIdEdit" value="">
           <input type="hidden" name="q" id="memQ" value="">
           <input type="hidden" name="f" id="memF" value="">
           <input type="hidden" name="hotel_id" id="offreHotelId" value="">
@@ -1029,7 +1050,7 @@ $filtreMem    = in_array(($_GET['f'] ?? ''), ['with-active', 'without-active'], 
 
           <div class="row g-2">
             <div class="col-6">
-              <input type="number" step="0.01" min="1" name="prix" id="prix" class="form-control" aria-label="Tarif en euros" placeholder="Tarif (€) * Ex. 85.00" required>
+              <input type="number" step="0.01" min="120" name="prix" id="prix" class="form-control" aria-label="Tarif en euros (minimum 120 €)" placeholder="Tarif (€) * min. 120" required>
             </div>
             <div class="col-6">
               <select name="statut" id="statut" class="form-select" aria-label="Statut">
@@ -1037,6 +1058,14 @@ $filtreMem    = in_array(($_GET['f'] ?? ''), ['with-active', 'without-active'], 
                 <option value="inactive">Statut : Inactive</option>
               </select>
             </div>
+          </div>
+          <div class="mb-2">
+            <select name="date_offre" id="date_offre" class="form-select" aria-label="Date de l'offre">
+              <option value="">Offre du jour (aujourd'hui)</option>
+              <?php foreach (lavacheDatesSpeciales() as $dsp): ?>
+                <option value="<?= htmlspecialchars($dsp['date'], ENT_QUOTES, 'UTF-8') ?>"><?= htmlspecialchars($dsp['label'], ENT_QUOTES, 'UTF-8') ?></option>
+              <?php endforeach; ?>
+            </select>
           </div>
 
           <div class="mt-2">
@@ -1053,7 +1082,7 @@ $filtreMem    = in_array(($_GET['f'] ?? ''), ['with-active', 'without-active'], 
           <!-- Aperçu des offres existantes -->
           <div class="existing-offers-box" id="existingOffersBox">
             <div class="existing-offers-title">
-              <span>Offres déjà enregistrées</span>
+              <span>Offres déjà enregistrées <small class="text-muted fw-normal">(cliquer pour modifier)</small></span>
               <span class="text-muted fw-normal" id="existingOffersCount">0</span>
             </div>
             <div class="existing-offers-list" id="existingOffersList"></div>
@@ -1061,7 +1090,7 @@ $filtreMem    = in_array(($_GET['f'] ?? ''), ['with-active', 'without-active'], 
         </div>
         <div class="modal-footer justify-content-center">
           <button type="button" class="btn btn-outline-secondary" data-bs-dismiss="modal">Annuler</button>
-          <button type="submit" class="btn btn-success">Publier une offre</button>
+          <button type="submit" class="btn btn-success" id="offreSubmitBtn">Publier une offre</button>
         </div>
       </form>
     </div>
@@ -1186,8 +1215,44 @@ $filtreMem    = in_array(($_GET['f'] ?? ''), ['with-active', 'without-active'], 
 
         row.appendChild(left);
         row.appendChild(right);
+
+        const modifiable = (off.statut === 'active' || off.statut === 'inactive')
+          && (off.date_offre === '' || off.date_offre >= TODAY_ISO);
+        if (modifiable) {
+          row.classList.add('is-editable');
+          row.title = 'Modifier cette offre';
+          row.addEventListener('click', function (ev) {
+            if (ev.target.closest('a')) return;
+            chargerOffrePourModification(off, row);
+          });
+        }
         listEl.appendChild(row);
       });
+    }
+
+    const TODAY_ISO = <?= json_encode(lavacheAujourdhui()) ?>;
+
+    function modeCreation() {
+      document.getElementById('offreAction').value = 'publier_offre';
+      document.getElementById('offreIdEdit').value = '';
+      document.getElementById('offreSubmitBtn').textContent = 'Publier une offre';
+      document.getElementById('date_offre').disabled = false;
+      document.querySelectorAll('#existingOffersList .existing-offer-item').forEach(r => r.classList.remove('is-selected'));
+    }
+
+    function chargerOffrePourModification(off, row) {
+      document.getElementById('offreAction').value = 'modifier_offre';
+      document.getElementById('offreIdEdit').value = off.id;
+      document.getElementById('type_chambre').value = off.type_chambre;
+      document.getElementById('prix').value = Number(off.prix || 0).toFixed(2);
+      document.getElementById('statut').value = off.statut === 'inactive' ? 'inactive' : 'active';
+      document.getElementById('url_offre').value = off.url_offre || '';
+      const sel = document.getElementById('date_offre');
+      sel.value = (off.date_offre && off.date_offre !== TODAY_ISO) ? off.date_offre : '';
+      sel.disabled = true; // la date d'une offre ne se change pas : on la retire et on en publie une autre
+      document.getElementById('offreSubmitBtn').textContent = 'Mettre à jour';
+      document.querySelectorAll('#existingOffersList .existing-offer-item').forEach(r => r.classList.remove('is-selected'));
+      row.classList.add('is-selected');
     }
 
     function openOfferModalFromBtn(btn) {
@@ -1207,7 +1272,9 @@ $filtreMem    = in_array(($_GET['f'] ?? ''), ['with-active', 'without-active'], 
       document.getElementById('type_chambre').selectedIndex = 0;
       document.getElementById('prix').value = '';
       document.getElementById('statut').value = 'active';
+      document.getElementById('date_offre').value = '';
       document.getElementById('url_offre').value = '';
+      modeCreation();
 
       renderExistingOffers(offres);
 

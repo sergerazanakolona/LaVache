@@ -34,7 +34,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'retir
     } else {
         $stmt = $pdo->prepare("
             UPDATE offres SET statut = 'supprimee'
-            WHERE id = ? AND statut IN ('active','inactive') AND DATE(created_at) = CURDATE()
+            WHERE id = ? AND statut IN ('active','inactive') AND date_offre >= CURDATE()
         ");
         $stmt->execute([(int) ($_POST['offre_id'] ?? 0)]);
         if ($stmt->rowCount() > 0) {
@@ -47,7 +47,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'retir
 }
 
 $nbHotels       = (int) $pdo->query("SELECT COUNT(*) FROM hotels")->fetchColumn();
-$nbOffres       = (int) $pdo->query("SELECT COUNT(*) FROM offres WHERE statut = 'active' AND DATE(created_at) = CURDATE()")->fetchColumn();
+$nbOffres       = (int) $pdo->query("SELECT COUNT(*) FROM offres WHERE statut = 'active' AND date_offre = CURDATE()")->fetchColumn();
 $nbUsers        = (int) $pdo->query("SELECT COUNT(*) FROM users")->fetchColumn();
 $nbReservations = (int) $pdo->query("SELECT COUNT(*) FROM commissions WHERE DATE(created_at) = CURDATE()")->fetchColumn();
 

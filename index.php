@@ -3,7 +3,7 @@
 // index.php
 // Splash vache.png + vache.mp3 (synchronisés)
 // Recherche FULLTEXT : nom + adresse + ville + code_postal (+ type_chambre en LIKE)
-// Offres du jour uniquement (DATE(created_at) = CURDATE())
+// Offres du jour (date_offre = aujourd'hui) ou d'une date spéciale (?d=25-12 / ?d=31-12)
 // Rythme dynamique : 5 hôtels visibles -> 1 pub
 // Redirection directe vers url_offre sans affichage dans la modale
 // =============================================
@@ -56,7 +56,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'reser
         JOIN hotels h ON o.hotel_id = h.id
         WHERE o.id = :id
           AND o.statut = 'active'
-          AND DATE(o.created_at) = '{$today}'
+          AND o.date_offre >= '{$today}'
         LIMIT 1
     ");
     $stmtRedir->execute([':id' => $offreId]);
@@ -79,6 +79,17 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'reser
     header('Location: index.php', true, 302);
     exit;
 }
+
+// ---------- Date des offres affichées : aujourd'hui, ou une date spéciale (?d=25-12) ----------
+$datesSpeciales = lavacheDatesSpeciales();
+$codeDate   = (string) ($_GET['d'] ?? '');
+$dateListe  = $today;
+if (isset($datesSpeciales[$codeDate])) {
+    $dateListe = $datesSpeciales[$codeDate]['date'];
+} else {
+    $codeDate = '';
+}
+$estAujourdhui = ($dateListe === $today);
 
 // ---------- Recherche FULLTEXT (nom + adresse + ville + code_postal) ----------
 $search = trim((string) ($_GET['q'] ?? ''));
@@ -131,7 +142,7 @@ if ($search !== '') {
                 FROM offres o
                 JOIN hotels h ON o.hotel_id = h.id
                 WHERE o.statut = 'active'
-                  AND DATE(o.created_at) = '{$today}'
+                  AND o.date_offre = '{$dateListe}'
                   AND {$fragVille}
                 ORDER BY o.created_at DESC
             ");
@@ -153,7 +164,7 @@ $sql = "
     FROM offres o
     JOIN hotels h ON o.hotel_id = h.id
     WHERE o.statut = 'active'
-      AND DATE(o.created_at) = '{$today}'
+      AND o.date_offre = '{$dateListe}'
       {$whereSearch}
     ORDER BY {$orderBy}
 ";
@@ -170,7 +181,7 @@ try {
         FROM offres o
         JOIN hotels h ON o.hotel_id = h.id
         WHERE o.statut = 'active'
-          AND DATE(o.created_at) = '{$today}'
+          AND o.date_offre = '{$dateListe}'
     ";
     $paramsFallback = [];
 
@@ -223,6 +234,35 @@ $shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' :
 
     body > nav.navbar:not(.lavache-navbar) {
       display: none !important;
+    }
+
+    /* Pastilles de filtre (même style que admin-publier-offre.php) */
+    .filter-pills {
+      display: flex;
+      flex-wrap: wrap;
+      gap: 0.4rem;
+      margin: 0.2rem 0 0.6rem;
+    }
+    .filter-pill {
+      border: 1px solid #cbd5e1;
+      background: #ffffff;
+      color: #374151;
+      border-radius: 999px;
+      padding: 0.22rem 0.65rem;
+      font-size: 0.76rem;
+      text-decoration: none;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+    .filter-pill:hover {
+      background: #f8fafc;
+      border-color: #94a3b8;
+      color: #374151;
+    }
+    .filter-pill.active {
+      background: #198754;
+      border-color: #198754;
+      color: #ffffff;
     }
 
     /* Bandeau d'information en bas de la barre de navigation */
@@ -815,6 +855,9 @@ $shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' :
 
       <div class="lavache-nav-right">
         <form method="get" action="index.php" class="case-search" id="lavacheCaseSearch" role="search">
+          <?php if ($codeDate !== ''): ?>
+            <input type="hidden" name="d" value="<?= htmlspecialchars($codeDate, ENT_QUOTES, 'UTF-8') ?>">
+          <?php endif; ?>
           <span class="search-loupe"><i class="bi bi-search"></i></span>
           <input type="search" name="q" id="searchInput" class="filter-search"
                  placeholder="Nom, adresse, ville, CP, chambre…"
@@ -830,13 +873,32 @@ $shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' :
   </nav>
 
   <div class="wrap">
+    <?php
+      $pillQuery = static function (string $code) use ($search): string {
+          $p = [];
+          if ($search !== '') { $p['q'] = $search; }
+          if ($code !== '') { $p['d'] = $code; }
+          return 'index.php' . ($p ? '?' . http_build_query($p) : '');
+      };
+    ?>
+    <div class="filter-pills" role="group" aria-label="Filtrer par date d'offre">
+      <a class="filter-pill<?= $codeDate === '' ? ' active' : '' ?>"
+         href="<?= htmlspecialchars($pillQuery(''), ENT_QUOTES, 'UTF-8') ?>"
+         aria-pressed="<?= $codeDate === '' ? 'true' : 'false' ?>">Offres du jour</a>
+      <?php foreach ($datesSpeciales as $code => $ds): ?>
+        <?php $actif = ($codeDate === $code); ?>
+        <a class="filter-pill<?= $actif ? ' active' : '' ?>"
+           href="<?= htmlspecialchars($pillQuery($actif ? '' : $code), ENT_QUOTES, 'UTF-8') ?>"
+           <?= $actif ? 'aria-pressed="true"' : 'aria-pressed="false"' ?>><?= htmlspecialchars($ds['label'], ENT_QUOTES, 'UTF-8') ?></a>
+      <?php endforeach; ?>
+    </div>
     <div id="offersList">
       <?php if (empty($offres)): ?>
         <div class="empty">
           <?php if ($search !== ''): ?>
             Aucune offre ne correspond à « <?= htmlspecialchars($search, ENT_QUOTES, 'UTF-8') ?> ».
           <?php else: ?>
-            Aucune offre disponible pour le moment.
+            <?= $estAujourdhui ? 'Aucune offre disponible pour le moment.' : 'Aucune offre publiée pour cette date.' ?>
           <?php endif; ?>
         </div>
       <?php else: ?>
@@ -891,6 +953,7 @@ $shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' :
                       data-bs-toggle="modal"
                       data-bs-target="#modalBooking"
                       data-offre-id="<?= $offreId ?>"
+                      data-date-offre="<?= htmlspecialchars((string) ($o['date_offre'] ?? ''), ENT_QUOTES, 'UTF-8') ?>"
                       data-hotel="<?= htmlspecialchars($nom, ENT_QUOTES, 'UTF-8') ?>"
                       data-etoiles="<?= $etoiles ?>"
                       data-addr="<?= htmlspecialchars($addrLine, ENT_QUOTES, 'UTF-8') ?>"
@@ -909,6 +972,7 @@ $shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' :
                       data-bs-toggle="modal"
                       data-bs-target="#modalBooking"
                       data-offre-id="<?= $offreId ?>"
+                      data-date-offre="<?= htmlspecialchars((string) ($o['date_offre'] ?? ''), ENT_QUOTES, 'UTF-8') ?>"
                       data-hotel="<?= htmlspecialchars($nom, ENT_QUOTES, 'UTF-8') ?>"
                       data-etoiles="<?= $etoiles ?>"
                       data-addr="<?= htmlspecialchars($addrLine, ENT_QUOTES, 'UTF-8') ?>"
@@ -971,7 +1035,7 @@ $shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' :
                 </button>
               </form>
             </div>
-            <div class="modal-direct">Tarif dernière minute valable aujourd'hui</div>
+            <div class="modal-direct" id="mDateInfo">Tarif dernière minute valable aujourd'hui</div>
           </div>
 
           <div class="modal-actions">
@@ -1122,6 +1186,19 @@ $shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' :
         document.getElementById('mType').textContent = btn.getAttribute('data-type') || '';
         document.getElementById('mPrice').textContent = btn.getAttribute('data-price') || '';
         document.getElementById('mCode').textContent = btn.getAttribute('data-code') || '';
+        (function () {
+          const d = btn.getAttribute('data-date-offre') || '';
+          const info = document.getElementById('mDateInfo');
+          if (!info) return;
+          const todayIso = <?= json_encode($today) ?>;
+          if (d !== '' && d !== todayIso) {
+            const parts = d.split('-');
+            const mois = ['janvier','février','mars','avril','mai','juin','juillet','août','septembre','octobre','novembre','décembre'];
+            info.textContent = 'Tarif valable le ' + parseInt(parts[2], 10) + ' ' + mois[parseInt(parts[1], 10) - 1];
+          } else {
+            info.textContent = "Tarif dernière minute valable aujourd'hui";
+          }
+        })();
         document.getElementById('mShareLink').setAttribute('href', btn.getAttribute('data-share') || '#');
 
         const callEl = document.getElementById('mCallLink');

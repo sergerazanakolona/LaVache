@@ -64,6 +64,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'publi
         $prix        = (float) $prixRaw;
         $statut      = ($_POST['statut'] ?? 'active') === 'inactive' ? 'inactive' : 'active';
         $urlOffreRaw = trim((string) ($_POST['url_offre'] ?? ''));
+        $dateOffrePost = lavacheDateOffreValide((string) ($_POST['date_offre'] ?? ''));
 
         $urlOffreValide = null;
         $urlOffreInvalide = false;
@@ -83,8 +84,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'publi
         if (!$hotelCible) {
             $flashMessage = "Hôtel introuvable.";
             $flashType = 'danger';
-        } elseif (!in_array($typeChambre, $typesChambreAutorises, true) || $prix <= 0) {
-            $flashMessage = "Veuillez sélectionner un type de chambre valide et saisir un tarif supérieur à 0 €.";
+        } elseif (!in_array($typeChambre, $typesChambreAutorises, true) || $prix < LAVACHE_PRIX_MIN) {
+            $flashMessage = "Veuillez sélectionner un type de chambre valide et saisir un tarif d'au moins 120 €.";
             $flashType = 'warning';
         } elseif ($urlOffreInvalide) {
             $flashMessage = "Le lien vers l'offre doit être une URL valide commençant par http:// ou https://.";
@@ -92,7 +93,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'publi
         } else {
             $res = lavachePublierOffre(
                 $pdo, $hotelId, $typeChambre, $prix, $urlOffreValide, $statut,
-                !empty($isAdmin), (int) ($_SESSION['user_id'] ?? 0)
+                !empty($isAdmin), (int) ($_SESSION['user_id'] ?? 0),
+                $dateOffrePost
             );
             if ($res['ok']) {
                 $flashMessage = "Offre <strong>" . htmlspecialchars($typeChambre, ENT_QUOTES, 'UTF-8') . "</strong> ("
@@ -894,7 +896,7 @@ try {
 
           <div class="row g-2">
             <div class="col-6">
-              <input type="number" step="0.01" min="1" name="prix" id="prix" class="form-control" aria-label="Tarif en euros" placeholder="Tarif (€) * Ex. 85.00" required>
+              <input type="number" step="0.01" min="120" name="prix" id="prix" class="form-control" aria-label="Tarif en euros (minimum 120 €)" placeholder="Tarif (€) * min. 120" required>
             </div>
             <div class="col-6">
               <select name="statut" id="statut" class="form-select" aria-label="Statut">
@@ -902,6 +904,14 @@ try {
                 <option value="inactive">Statut : Inactive</option>
               </select>
             </div>
+          </div>
+          <div class="mb-2">
+            <select name="date_offre" id="date_offre" class="form-select" aria-label="Date de l'offre">
+              <option value="">Offre du jour (aujourd'hui)</option>
+              <?php foreach (lavacheDatesSpeciales() as $dsp): ?>
+                <option value="<?= htmlspecialchars($dsp['date'], ENT_QUOTES, 'UTF-8') ?>"><?= htmlspecialchars($dsp['label'], ENT_QUOTES, 'UTF-8') ?></option>
+              <?php endforeach; ?>
+            </select>
           </div>
 
           <div class="mt-2">
@@ -1073,6 +1083,7 @@ try {
       document.getElementById('type_chambre').selectedIndex = 0;
       document.getElementById('prix').value = '';
       document.getElementById('statut').value = 'active';
+      document.getElementById('date_offre').value = '';
       document.getElementById('url_offre').value = '';
 
       renderExistingOffers(offres);

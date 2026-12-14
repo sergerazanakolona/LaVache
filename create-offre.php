@@ -75,8 +75,8 @@ $url          = trim($_POST['url'] ?? '');
 if ($hotel_id <= 0) {
     renderCreateOffreError('Veuillez choisir un hôtel.');
 }
-if ($type_chambre === '' || $prix <= 0) {
-    renderCreateOffreError('Le type de chambre et le prix sont obligatoires.');
+if ($type_chambre === '' || $prix < LAVACHE_PRIX_MIN) {
+    renderCreateOffreError('Le type de chambre est obligatoire et le tarif doit être d\'au moins 120 €.');
 }
 
 $urlOffre = null;

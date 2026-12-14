@@ -56,7 +56,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
             $stmt = $pdo->prepare("
                 SELECT o.id, o.prix, o.statut, o.code_suivi
                 FROM offres o
-                WHERE o.hotel_id = ? AND DATE(o.created_at) = ? AND o.statut <> 'supprimee'
+                WHERE o.hotel_id = ? AND o.date_offre = ? AND o.statut <> 'supprimee'
                 ORDER BY o.id DESC LIMIT 1 FOR UPDATE
             ");
             $stmt->execute([$hotelId, $arrivee]);
@@ -134,7 +134,7 @@ $hotels = $pdo->query("
     SELECT DISTINCT h.id, h.nom, h.ville
     FROM hotels h
     JOIN offres o ON o.hotel_id = h.id
-    WHERE o.statut <> 'supprimee' AND o.created_at >= (NOW() - INTERVAL 7 DAY)
+    WHERE o.statut <> 'supprimee' AND o.date_offre >= (CURDATE() - INTERVAL 7 DAY)
     ORDER BY h.nom ASC
 ")->fetchAll();
 
