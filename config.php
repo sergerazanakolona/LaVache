@@ -8,11 +8,11 @@
 date_default_timezone_set('Europe/Paris');
 
 // Valeurs par défaut pour le poste local (XAMPP / phpMyAdmin 127.0.0.1)
-$host     = 'lavachpsergelv60.mysql.db';
+$host     = '127.0.0.1';
 $port     = '3306';
-$dbname   = 'lavachpsergelv60';
-$username = 'lavachpsergelv60';
-$password = 'lavache-serGe6';
+$dbname   = 'lavache';
+$username = 'root';
+$password = '';
 
 // Sur OVH : créez config.local.php à côté de ce fichier, avec vos vrais identifiants :
 //   <?php
