@@ -103,7 +103,7 @@ if ($hotels === null) {
 
 $shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' : 'http')
            . '://' . ($_SERVER['HTTP_HOST'] ?? 'localhost')
-           . '/lavache/utilisateur.php';
+           . rtrim(str_replace('\\', '/', dirname($_SERVER['SCRIPT_NAME'] ?? '/')), '/');
 ?>
 <!DOCTYPE html>
 <html lang="fr">
@@ -353,7 +353,7 @@ $shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' :
       border: 1px solid #e5e7eb;
       border-radius: 0.65rem;
       padding: 0.65rem 0.85rem;
-      margin-bottom: 0.6rem;
+      margin-bottom: 0.12rem;
       box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03);
       display: flex;
       align-items: center;
@@ -782,7 +782,7 @@ $shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' :
           $scheme   = strtolower((string) parse_url($directUrl, PHP_URL_SCHEME));
           $safeDirectUrl = ($directUrl !== '' && filter_var($directUrl, FILTER_VALIDATE_URL) && in_array($scheme, ['http', 'https'], true))
               ? $directUrl
-              : ($shareBase . '?hotel=' . urlencode((string) $hid));
+              : ($shareBase . '/plus-hotels-rooms.php?q=' . urlencode($nom));
 
           $offreIdJour = (int) ($h['offre_id'] ?? 0);
           $codePromo   = (string) ($h['code_suivi'] ?? '');
@@ -790,6 +790,10 @@ $shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' :
               // Passe par le suivi de clic (commission) quand une offre du jour existe
               $safeDirectUrl = 'offres-voyageur.php?go=' . $offreIdJour;
           }
+          // Lien partagé : l'offre du jour sur LaVache si elle existe, sinon la fiche de l'hôtel sur LaVache
+          $lienLavache = $offreIdJour > 0
+              ? $shareBase . '/index.php?offre=' . $offreIdJour
+              : $shareBase . '/plus-hotels-rooms.php?q=' . urlencode($nom);
           $shareText = "Hôtel LaVache : {$nom}";
           $waLink    = 'https://wa.me/?text=' . urlencode($shareText . ' ' . $safeDirectUrl);
           $telLink   = $tel !== '' ? 'tel:' . $tel : '';
@@ -818,6 +822,7 @@ $shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' :
               data-hotel-url="<?= htmlspecialchars($safeDirectUrl, ENT_QUOTES, 'UTF-8') ?>"
               data-hotel-code="<?= htmlspecialchars($codePromo, ENT_QUOTES, 'UTF-8') ?>"
               data-hotel-share="<?= htmlspecialchars($waLink, ENT_QUOTES, 'UTF-8') ?>"
+              data-hotel-sharelink="<?= htmlspecialchars($lienLavache, ENT_QUOTES, 'UTF-8') ?>"
               data-hotel-tel="<?= htmlspecialchars($telLink, ENT_QUOTES, 'UTF-8') ?>"
               data-hotel-mail="<?= htmlspecialchars($mailLink, ENT_QUOTES, 'UTF-8') ?>"
             >réserver</button>
@@ -834,6 +839,7 @@ $shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' :
               data-hotel-url="<?= htmlspecialchars($safeDirectUrl, ENT_QUOTES, 'UTF-8') ?>"
               data-hotel-code="<?= htmlspecialchars($codePromo, ENT_QUOTES, 'UTF-8') ?>"
               data-hotel-share="<?= htmlspecialchars($waLink, ENT_QUOTES, 'UTF-8') ?>"
+              data-hotel-sharelink="<?= htmlspecialchars($lienLavache, ENT_QUOTES, 'UTF-8') ?>"
               data-hotel-tel="<?= htmlspecialchars($telLink, ENT_QUOTES, 'UTF-8') ?>"
               data-hotel-mail="<?= htmlspecialchars($mailLink, ENT_QUOTES, 'UTF-8') ?>"
             >
@@ -842,7 +848,7 @@ $shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' :
 
             <a href="<?= htmlspecialchars($waLink, ENT_QUOTES, 'UTF-8') ?>"
                target="_blank" rel="noopener"
-               class="row-icon-btn" title="Partager">
+               class="row-icon-btn js-share-row" title="Partager (image)">
               <i class="bi bi-share"></i>
             </a>
 
@@ -887,7 +893,7 @@ $shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' :
             </a>
 
             <div class="modal-contact-icons">
-              <a id="rShareLink" href="#" target="_blank" rel="noopener" class="modal-icon-btn" title="Partager">
+              <a id="rShareLink" href="#" target="_blank" rel="noopener" class="modal-icon-btn js-share-modal" title="Partager (image)">
                 <i class="bi bi-share"></i>
               </a>
               <a id="rCallLink" href="#" class="modal-icon-btn" title="Appeler">
@@ -907,6 +913,7 @@ $shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' :
 
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
   <script src="lavache-recherche.js"></script>
+  <script src="lavache-partage.js"></script>
   <script>
     function getFormattedFrenchDateTime() {
       const now = new Date();
@@ -992,6 +999,36 @@ $shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' :
           mailEl.classList.add('is-off');
         }
       });
+    });
+
+
+    // Partage = image de la modale (au lieu d'un lien)
+    function lavacheDonneesHotel(btn) {
+      return {
+        hotel: btn.getAttribute('data-hotel-nom') || '',
+        etoiles: parseInt(btn.getAttribute('data-hotel-etoiles') || '0', 10),
+        addr: btn.getAttribute('data-hotel-adresse') || '',
+        type: '', price: '',
+        code: btn.getAttribute('data-hotel-code') || '',
+        info: '',
+        url: btn.getAttribute('data-hotel-sharelink') || '',
+        tel: (btn.getAttribute('data-hotel-tel') || '') !== '',
+        mail: (btn.getAttribute('data-hotel-mail') || '') !== ''
+      };
+    }
+    let lavacheHotelCourant = null;
+    document.querySelectorAll('.btn-open-reserver-modal').forEach(function (b) {
+      b.addEventListener('click', function () { lavacheHotelCourant = b; });
+    });
+    document.addEventListener('click', function (e) {
+      const a = e.target.closest('.js-share-modal, .js-share-row');
+      if (!a || typeof window.lavachePartagerImage !== 'function') return;
+      let btn = null;
+      if (a.classList.contains('js-share-modal')) { btn = lavacheHotelCourant; }
+      else { const row = a.closest('.dash-row'); btn = row ? row.querySelector('.btn-open-reserver-modal') : null; }
+      if (!btn) return;
+      e.preventDefault();
+      window.lavachePartagerImage(lavacheDonneesHotel(btn));
     });
 
     function createAdRow() {

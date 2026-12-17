@@ -207,7 +207,7 @@ try {
 
 $shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' : 'http')
            . '://' . ($_SERVER['HTTP_HOST'] ?? 'localhost')
-           . '/lavache/utilisateur.php';
+           . rtrim(str_replace('\\', '/', dirname($_SERVER['SCRIPT_NAME'] ?? '/')), '/');
 ?>
 <!DOCTYPE html>
 <html lang="fr">
@@ -241,28 +241,28 @@ $shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' :
       display: flex;
       flex-wrap: wrap;
       gap: 0.4rem;
-      margin: 0.2rem 0 0.6rem;
+      align-items: center;
+      margin: 0;
     }
     .filter-pill {
-      border: 1px solid #cbd5e1;
-      background: #ffffff;
-      color: #374151;
-      border-radius: 999px;
-      padding: 0.22rem 0.65rem;
-      font-size: 0.76rem;
+      border: 0;
+      background: #f3eadb;
+      color: #000000;
+      border-radius: 4px;
+      padding: 0.18rem 0.55rem;
+      font-size: 0.98rem;
       text-decoration: none;
       cursor: pointer;
-      transition: all 0.15s ease;
+      transition: background 0.15s ease;
     }
     .filter-pill:hover {
-      background: #f8fafc;
-      border-color: #94a3b8;
-      color: #374151;
+      background: #eadfca;
+      color: #000000;
     }
     .filter-pill.active {
-      background: #198754;
-      border-color: #198754;
-      color: #ffffff;
+      background: #8fe0a8;
+      color: #000000;
+      font-weight: 600;
     }
 
     /* Bandeau d'information en bas de la barre de navigation */
@@ -481,7 +481,7 @@ $shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' :
     .wrap {
       max-width: var(--row-max);
       margin: 0 auto;
-      padding: 0.65rem 0.85rem 0.85rem;
+      padding: 0 0.85rem 0.85rem;
     }
 
     .dash-row {
@@ -492,7 +492,7 @@ $shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' :
       background: #fff;
       border-radius: 0.85rem;
       padding: 0.55rem 0.75rem;
-      margin-bottom: 0.55rem;
+      margin-bottom: 0.12rem;
       max-height: 84px;
       overflow: hidden;
       box-shadow: 0 2px 8px rgba(0,0,0,0.05);
@@ -781,7 +781,7 @@ $shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' :
         max-width: calc(100% - 58px);
       }
       .wrap {
-        padding: 0.5rem 0.55rem 0.75rem;
+        padding: 0 0.55rem 0.75rem;
       }
       .dash-row {
         grid-template-columns: minmax(0, 1fr) auto auto;
@@ -847,10 +847,6 @@ $shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' :
         <span class="nav-live-sub">Today's Hotels &amp; Rooms</span>
         <div class="nav-live-date-row">
           <span class="nav-live-date" id="navDateLine">Jeudi 10 décembre | 01:25:56</span>
-          <a href="plus-hotels-rooms.php" class="nav-mini-calendar-link"
-             title="Autres Dates et Hôtels" aria-label="Autres Dates et Hôtels">
-            <i class="bi bi-calendar3"></i>
-          </a>
         </div>
       </div>
 
@@ -870,7 +866,7 @@ $shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' :
         </form>
       </div>
     </div>
-    <div class="nav-notice">Offre valable jusqu'à minuit, votre réservation est redirigée vers le site sécurisé de l'hôtel.</div>
+    <div class="nav-notice">Votre réservation est redirigée vers le site sécurisé de l'hôtel.</div>
   </nav>
 
   <div class="wrap">
@@ -885,13 +881,17 @@ $shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' :
     <div class="filter-pills" role="group" aria-label="Filtrer par date d'offre">
       <a class="filter-pill<?= $codeDate === '' ? ' active' : '' ?>"
          href="<?= htmlspecialchars($pillQuery(''), ENT_QUOTES, 'UTF-8') ?>"
-         aria-pressed="<?= $codeDate === '' ? 'true' : 'false' ?>">Offres du jour</a>
+         aria-pressed="<?= $codeDate === '' ? 'true' : 'false' ?>">Today's</a>
       <?php foreach ($datesSpeciales as $code => $ds): ?>
         <?php $actif = ($codeDate === $code); ?>
         <a class="filter-pill<?= $actif ? ' active' : '' ?>"
            href="<?= htmlspecialchars($pillQuery($actif ? '' : $code), ENT_QUOTES, 'UTF-8') ?>"
-           <?= $actif ? 'aria-pressed="true"' : 'aria-pressed="false"' ?>><?= htmlspecialchars($ds['label'], ENT_QUOTES, 'UTF-8') ?></a>
+           <?= $actif ? 'aria-pressed="true"' : 'aria-pressed="false"' ?>><?= htmlspecialchars(['25-12' => '25 déc', '31-12' => '31 déc'][$code] ?? $ds['label'], ENT_QUOTES, 'UTF-8') ?></a>
       <?php endforeach; ?>
+      <a href="plus-hotels-rooms.php" class="nav-mini-calendar-link"
+         title="Autres Dates et Hôtels" aria-label="Autres Dates et Hôtels">
+        <i class="bi bi-calendar3"></i>
+      </a>
     </div>
     <div id="offersList">
       <?php if (empty($offres)): ?>
@@ -925,7 +925,8 @@ $shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' :
 
             $codePromo = (string) ($o['code_suivi'] ?? '');
             $shareText = "Offre LaVache : {$nom} — {$type} à " . number_format($prix, 2, ',', ' ') . " €";
-            $shareUrl  = $shareBase . '?offre=' . urlencode((string) ($o['id'] ?? $index));
+            $shareUrl  = $shareBase . '/index.php?offre=' . urlencode((string) ($o['id'] ?? $index))
+                       . ($codeDate !== '' ? '&d=' . urlencode($codeDate) : '');
             $waLink    = 'https://wa.me/?text=' . urlencode($shareText . ' ' . $shareUrl);
             $telLink   = $tel !== '' ? 'tel:' . $tel : '';
             $mailLink  = $email !== '' ? 'mailto:' . $email . '?subject=' . rawurlencode("Demande de réservation - {$nom}") : '';
@@ -962,6 +963,7 @@ $shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' :
                       data-price="<?= htmlspecialchars(number_format($prix, 2, ',', ' ') . ' €', ENT_QUOTES, 'UTF-8') ?>"
                       data-code="<?= htmlspecialchars($codePromo, ENT_QUOTES, 'UTF-8') ?>"
                       data-share="<?= htmlspecialchars($waLink, ENT_QUOTES, 'UTF-8') ?>"
+                      data-share-url="<?= htmlspecialchars($shareUrl, ENT_QUOTES, 'UTF-8') ?>"
                       data-tel="<?= htmlspecialchars($telLink, ENT_QUOTES, 'UTF-8') ?>"
                       data-mail="<?= htmlspecialchars($mailLink, ENT_QUOTES, 'UTF-8') ?>">
                 réserver
@@ -981,6 +983,7 @@ $shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' :
                       data-price="<?= htmlspecialchars(number_format($prix, 2, ',', ' ') . ' €', ENT_QUOTES, 'UTF-8') ?>"
                       data-code="<?= htmlspecialchars($codePromo, ENT_QUOTES, 'UTF-8') ?>"
                       data-share="<?= htmlspecialchars($waLink, ENT_QUOTES, 'UTF-8') ?>"
+                      data-share-url="<?= htmlspecialchars($shareUrl, ENT_QUOTES, 'UTF-8') ?>"
                       data-tel="<?= htmlspecialchars($telLink, ENT_QUOTES, 'UTF-8') ?>"
                       data-mail="<?= htmlspecialchars($mailLink, ENT_QUOTES, 'UTF-8') ?>">
                 <i class="bi bi-eye"></i>
@@ -988,7 +991,7 @@ $shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' :
 
               <a href="<?= htmlspecialchars($waLink, ENT_QUOTES, 'UTF-8') ?>"
                  target="_blank" rel="noopener"
-                 class="act act-secondary" title="Partager">
+                 class="act act-secondary js-share-row" title="Partager (image)">
                 <i class="bi bi-share"></i>
               </a>
 
@@ -1042,7 +1045,7 @@ $shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' :
           <div class="modal-actions">
             <div class="modal-contact-icons">
               <img src="vache.png" alt="LaVache" class="modal-logo">
-              <a id="mShareLink" href="#" target="_blank" rel="noopener" class="modal-icon-btn" title="Partager l'offre">
+              <a id="mShareLink" href="#" target="_blank" rel="noopener" class="modal-icon-btn js-share-modal" title="Partager l'offre (image)">
                 <i class="bi bi-share"></i>
               </a>
               <a id="mCallLink" href="#" class="modal-icon-btn" title="Appeler l'hôtel">
@@ -1061,6 +1064,7 @@ $shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' :
   </div>
 
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script src="lavache-partage.js"></script>
   <script>
     function getFormattedFrenchDateTime() {
       const now = new Date();
@@ -1221,6 +1225,55 @@ $shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' :
         }
       });
     });
+
+
+    // Partage = image de la modale (au lieu d'un lien)
+    function lavacheDonneesOffre(btn) {
+      const d = btn.getAttribute('data-date-offre') || '';
+      const todayIso = <?= json_encode($today) ?>;
+      let info = "Tarif dernière minute valable aujourd'hui";
+      if (d !== '' && d !== todayIso) {
+        const p = d.split('-');
+        const mois = ['janvier','février','mars','avril','mai','juin','juillet','août','septembre','octobre','novembre','décembre'];
+        info = 'Tarif valable le ' + parseInt(p[2], 10) + ' ' + mois[parseInt(p[1], 10) - 1];
+      }
+      return {
+        hotel: btn.getAttribute('data-hotel') || '',
+        etoiles: parseInt(btn.getAttribute('data-etoiles') || '0', 10),
+        addr: btn.getAttribute('data-addr') || '',
+        type: btn.getAttribute('data-type') || '',
+        price: btn.getAttribute('data-price') || '',
+        code: btn.getAttribute('data-code') || '',
+        info: info,
+        url: btn.getAttribute('data-share-url') || '',
+        tel: (btn.getAttribute('data-tel') || '') !== '',
+        mail: (btn.getAttribute('data-mail') || '') !== ''
+      };
+    }
+    let lavacheOffreCourante = null;
+    document.querySelectorAll('.btn-open-booking').forEach(function (b) {
+      b.addEventListener('click', function () { lavacheOffreCourante = b; });
+    });
+    document.addEventListener('click', function (e) {
+      const a = e.target.closest('.js-share-modal, .js-share-row');
+      if (!a || typeof window.lavachePartagerImage !== 'function') return;
+      let btn = null;
+      if (a.classList.contains('js-share-modal')) { btn = lavacheOffreCourante; }
+      else { const row = a.closest('.dash-row'); btn = row ? row.querySelector('.btn-open-booking') : null; }
+      if (!btn) return;
+      e.preventDefault();
+      window.lavachePartagerImage(lavacheDonneesOffre(btn));
+    });
+
+    // Lien partagé (?offre=ID) : ouvre directement la modale de l'offre
+    (function () {
+      const id = new URLSearchParams(location.search).get('offre');
+      if (!id || !/^\d+$/.test(id)) return;
+      window.addEventListener('load', function () {
+        const b = document.querySelector('.act-eye[data-offre-id="' + id + '"]');
+        if (b) b.click();
+      });
+    })();
 
     function createAdRow() {
       const adRow = document.createElement('div');
