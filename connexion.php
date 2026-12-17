@@ -100,6 +100,7 @@ $loginAction = 'login.php' . ($redirectTarget !== '' ? '?redirect=' . urlencode(
       letter-spacing: 0.03em;
     }
   </style>
+  <?php include __DIR__ . "/pwa-head.php"; ?>
 </head>
 <body>
   <?php require_once 'nav.php'; ?>

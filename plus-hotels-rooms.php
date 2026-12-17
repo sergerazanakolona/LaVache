@@ -720,6 +720,7 @@ $shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' :
       }
     }
   </style>
+  <?php include __DIR__ . '/pwa-head.php'; ?>
 </head>
 <body>
   <div class="lavache-top-line" aria-hidden="true"></div>

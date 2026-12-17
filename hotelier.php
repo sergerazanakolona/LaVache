@@ -651,6 +651,7 @@ $nbHotels = count($hotels);
       }
     }
   </style>
+  <?php include __DIR__ . '/pwa-head.php'; ?>
 </head>
 <body>
   <nav class="navbar lavache-navbar sticky-top" id="lavacheMainNavbar">

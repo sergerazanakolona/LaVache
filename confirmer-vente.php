@@ -27,7 +27,8 @@ function renderConfirmError(string $message, int $statusCode = 400): void
         :root { --row-max: 760px; }
         body { background-color: #f8f9fa; }
       </style>
-    </head>
+      <?php include __DIR__ . '/pwa-head.php'; ?>
+</head>
     <body>
       <?php require_once 'nav.php'; ?>
 

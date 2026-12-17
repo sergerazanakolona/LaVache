@@ -826,6 +826,7 @@ $shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' :
     .modal-compact #mDirectBtn .btn-go i { font-size: 1em; vertical-align: -0.1em; }
 
   </style>
+  <?php include __DIR__ . '/pwa-head.php'; ?>
 </head>
 <body>
 

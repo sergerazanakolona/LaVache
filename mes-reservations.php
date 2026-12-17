@@ -835,6 +835,7 @@ function renderStatutBadge(string $label, string $colorClass): string
       }
     }
   </style>
+  <?php include __DIR__ . '/pwa-head.php'; ?>
 </head>
 <body>
 

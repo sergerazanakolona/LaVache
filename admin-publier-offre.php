@@ -865,6 +865,7 @@ $filtreMem    = in_array(($_GET['f'] ?? ''), ['with-active', 'without-active'], 
       }
     }
   </style>
+  <?php include __DIR__ . '/pwa-head.php'; ?>
 </head>
 <body>
   <nav class="navbar lavache-navbar sticky-top" id="lavacheMainNavbar">

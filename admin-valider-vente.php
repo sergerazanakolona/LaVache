@@ -157,6 +157,7 @@ function hv($v): string { return htmlspecialchars((string) $v, ENT_QUOTES, 'UTF-
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
   <style>body { background:#e9ecef; }</style>
+  <?php include __DIR__ . '/pwa-head.php'; ?>
 </head>
 <body>
   <?php require_once 'nav.php'; ?>

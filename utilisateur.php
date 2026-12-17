@@ -50,7 +50,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'reser
         FROM offres o
         JOIN hotels h ON o.hotel_id = h.id
         WHERE o.id = :id AND o.statut = 'active'
-          AND DATE(o.created_at) = '{$today}'
+          AND o.date_offre = '{$today}'
         LIMIT 1
     ");
     $stmtRedir->execute([':id' => $offreId]);
@@ -124,7 +124,7 @@ if ($search !== '') {
                 FROM offres o
                 JOIN hotels h ON o.hotel_id = h.id
                 WHERE o.statut = 'active'
-                  AND DATE(o.created_at) = '{$today}'
+                  AND o.date_offre = '{$today}'
                   AND {$fragVille}
                 ORDER BY o.created_at DESC
             ");
@@ -146,7 +146,7 @@ $sql = "
     FROM offres o
     JOIN hotels h ON o.hotel_id = h.id
     WHERE o.statut = 'active'
-    AND DATE(o.created_at) = '{$today}'
+    AND o.date_offre = '{$today}'
     {$whereSearch}
     ORDER BY {$orderBy}
 ";
@@ -163,7 +163,7 @@ try {
         FROM offres o
         JOIN hotels h ON o.hotel_id = h.id
         WHERE o.statut = 'active'
-    AND DATE(o.created_at) = '{$today}'
+    AND o.date_offre = '{$today}'
     ";
     $paramsFallback = [];
 
@@ -866,6 +866,7 @@ $shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' :
     .modal-compact #mDirectBtn .btn-go i { font-size: 1em; vertical-align: -0.1em; }
 
   </style>
+  <?php include __DIR__ . '/pwa-head.php'; ?>
 </head>
 <body>
 

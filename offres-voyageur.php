@@ -233,6 +233,7 @@ $offresActives = $stmtCatalog->fetchAll();
       white-space: nowrap;
     }
   </style>
+  <?php include __DIR__ . '/pwa-head.php'; ?>
 </head>
 <body>
   <div class="container py-4 pb-5" style="max-width: 1080px;">
