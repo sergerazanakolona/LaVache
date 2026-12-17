@@ -499,6 +499,44 @@ $shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' :
       background: #157347;
     }
 
+    /* Recherche repliée : seules la loupe et la flèche restent visibles.
+       Après la lecture du titre, le champ se déploie vers la gauche jusqu'à « Today's ». */
+    .lavache-nav-right { min-width: 72px; min-height: 34px; }
+    .case-search {
+      position: absolute;
+      top: calc(50% + var(--dy, 0px));
+      right: 0;
+      transform: translateY(-50%);
+      gap: 0.3rem;
+      min-height: 30px;
+      overflow: hidden;
+      transition: width 1.8s cubic-bezier(0.45, 0, 0.25, 1), top 0.35s ease, box-shadow 0.6s ease, background-color 1.2s ease, border-color 1.2s ease;
+    }
+    .case-search .filter-search {
+      flex: 0 0 auto;
+      width: 0;
+      min-width: 0;
+      padding: 0;
+      border-width: 0;
+      opacity: 0;
+      transition: opacity 1.2s ease 0.3s, padding 0.8s ease, background-color 1.2s ease;
+    }
+    .case-search.is-open { background: rgba(255, 255, 255, 0.35); border-color: rgba(203, 213, 225, 0.7); box-shadow: none; -webkit-backdrop-filter: blur(1.5px); backdrop-filter: blur(1.5px); }
+    .case-search.is-open { min-height: 44px; padding-top: 0.2rem; padding-bottom: 0.2rem; }
+    .case-search.is-open .filter-search {
+      min-height: 34px;
+      font-size: 0.9rem;
+      background: rgba(255, 255, 255, 0.45);
+      flex: 1 1 auto;
+      width: auto;
+      padding: 0 0.45rem;
+      border-width: 1px;
+      opacity: 1;
+    }
+    .search-loupe { cursor: pointer; padding: 0 0.15rem; }
+    .case-search.no-anim, .case-search.no-anim .filter-search { transition: none !important; }
+
+
     .wrap {
       max-width: var(--row-max);
       margin: 0 auto;
@@ -865,7 +903,7 @@ $shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' :
       </a>
 
       <div class="nav-live-info" id="navLiveInfo">
-        <span class="nav-live-sub">Today's Hotels &amp; Rooms</span>
+        <span class="nav-live-sub"><span id="navTodayWord">Today's</span> Hotels &amp; Rooms</span>
         <div class="nav-live-date-row">
           <span class="nav-live-date" id="navDateLine">Jeudi 10 décembre | 01:25:56</span>
         </div>
@@ -878,7 +916,7 @@ $shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' :
           <?php endif; ?>
           <span class="search-loupe"><i class="bi bi-search"></i></span>
           <input type="search" name="q" id="searchInput" class="filter-search"
-                 placeholder="Nom, adresse, ville, CP, chambre…"
+                 placeholder="Hôtel, ville, CP…"
                  value="<?= htmlspecialchars($search, ENT_QUOTES, 'UTF-8') ?>"
                  autocomplete="off">
           <button type="submit" class="search-play" id="searchPlay" title="Rechercher">
@@ -1157,6 +1195,7 @@ $shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' :
           } catch (e) {}
         }
         splash?.classList.add('hide');
+        setTimeout(function () { if (window.lavacheRechercheOuvrir) window.lavacheRechercheOuvrir(); }, 2500);
       }
 
       function setSplashDurationMs(ms) {
@@ -1286,6 +1325,62 @@ $shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' :
       e.preventDefault();
       window.lavachePartagerImage(lavacheDonneesOffre(btn));
     });
+
+
+    // Recherche : repliée (loupe + flèche) ; après la lecture du titre elle se déploie
+    // jusqu'au logo et y reste.
+    (function () {
+      const form = document.getElementById('lavacheCaseSearch');
+      const input = document.getElementById('searchInput');
+      const loupe = form ? form.querySelector('.search-loupe') : null;
+      const logo = document.querySelector('.lavache-navbar .navbar-brand');
+      const cont = document.querySelector('.lavache-navbar .container-fluid');
+      if (!form || !input || !logo || !cont) return;
+      let ouvert = false, largeurFermee = 0;
+
+      function cible() {
+        const cr = cont.getBoundingClientRect(), lr = logo.getBoundingClientRect();
+        const max = Math.min(560, cr.right - (lr.right + 8));
+        return Math.max(largeurFermee + 90, max);
+      }
+      function ouvrir(focus, instant) {
+        if (!ouvert) {
+          ouvert = true;
+          largeurFermee = form.offsetWidth;
+          if (instant) {
+            // Après une recherche : déjà déployée, sans animation
+            form.classList.add('no-anim', 'is-open');
+            form.style.width = cible() + 'px';
+            void form.offsetWidth;
+            requestAnimationFrame(function () { requestAnimationFrame(function () { form.classList.remove('no-anim'); }); });
+          } else {
+            form.style.width = largeurFermee + 'px';
+            form.classList.add('is-open');
+            requestAnimationFrame(function () { form.style.width = cible() + 'px'; });
+          }
+        }
+        if (focus) { setTimeout(function () { input.focus(); }, 300); }
+      }
+
+      window.lavacheRechercheOuvrir = function () { ouvrir(false); };
+
+      if (loupe) { loupe.addEventListener('click', function () { ouvrir(true); }); }
+      form.addEventListener('submit', function (e) {
+        if (!ouvert) { e.preventDefault(); ouvrir(true); return; }
+        try { sessionStorage.setItem('lavacheRechercheOuverte', '1'); } catch (err) {}
+      });
+      // Un changement de filtre (Today's / 25 déc / 31 déc) recharge la page : la recherche reste déployée
+      document.querySelectorAll('.filter-pill').forEach(function (a) {
+        a.addEventListener('click', function () {
+          if (ouvert) { try { sessionStorage.setItem('lavacheRechercheOuverte', '1'); } catch (err) {} }
+        });
+      });
+      // Rechargement après une recherche : on la remet déployée tout de suite
+      let reste = false;
+      try { reste = sessionStorage.getItem('lavacheRechercheOuverte') === '1'; sessionStorage.removeItem('lavacheRechercheOuverte'); } catch (err) {}
+      if (reste || input.value.trim() !== '') { ouvrir(false, true); }
+      window.addEventListener('resize', function () { if (ouvert) form.style.width = cible() + 'px'; });
+    })();
 
     // Lien partagé (?offre=ID) : ouvre directement la modale de l'offre
     (function () {

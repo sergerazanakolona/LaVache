@@ -343,6 +343,44 @@ $shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' :
       flex-shrink: 0;
     }
 
+    /* Recherche repliée : seules la loupe et la flèche restent visibles.
+       Après la lecture du titre, le champ se déploie lentement jusqu'au logo et y reste. */
+    .lavache-nav-right { min-width: 72px; min-height: 34px; }
+    .case-search {
+      position: absolute;
+      top: 50%;
+      right: 0;
+      transform: translateY(-50%);
+      gap: 0.3rem;
+      height: auto;
+      min-height: 30px;
+      overflow: hidden;
+      transition: width 1.8s cubic-bezier(0.45, 0, 0.25, 1), box-shadow 0.6s ease, background-color 1.2s ease, border-color 1.2s ease;
+    }
+    .case-search .filter-search {
+      flex: 0 0 auto;
+      width: 0;
+      min-width: 0;
+      padding: 0;
+      border-width: 0;
+      opacity: 0;
+      transition: opacity 1.2s ease 0.3s, padding 0.8s ease, background-color 1.2s ease;
+    }
+    .case-search.is-open { background: rgba(255, 255, 255, 0.35); border-color: rgba(203, 213, 225, 0.7); box-shadow: none; -webkit-backdrop-filter: blur(1.5px); backdrop-filter: blur(1.5px); min-height: 44px; padding-top: 0.2rem; padding-bottom: 0.2rem; }
+    .case-search.is-open .filter-search {
+      min-height: 34px;
+      height: 34px;
+      font-size: 0.9rem;
+      background: rgba(255, 255, 255, 0.45);
+      flex: 1 1 auto;
+      width: auto;
+      padding: 0 0.45rem;
+      border-width: 1px;
+      opacity: 1;
+    }
+    .search-loupe { cursor: pointer; padding: 0 0.15rem; }
+    .case-search.no-anim, .case-search.no-anim .filter-search { transition: none !important; }
+
     .page-wrap {
       max-width: var(--row-max);
       margin: 1rem auto;
@@ -1035,6 +1073,61 @@ $shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' :
     // Pubs : liste dans pubs.php, affichées à tour de rôle (départ aléatoire)
     const LAVACHE_PUBS = <?= json_encode(lavachePubsActives(), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) ?>;
     let lavachePubDepart = Math.floor(Math.random() * Math.max(1, LAVACHE_PUBS.length));
+
+
+    // Recherche : repliée (loupe + flèche) ; après la lecture du titre elle se déploie
+    // jusqu'au logo et y reste.
+    (function () {
+      const form = document.getElementById('lavacheCaseSearch');
+      const input = document.getElementById('searchInput');
+      const loupe = form ? form.querySelector('.search-loupe') : null;
+      const logo = document.querySelector('.lavache-navbar .navbar-brand');
+      const cont = document.querySelector('.lavache-navbar .container-fluid');
+      if (!form || !input || !logo || !cont) return;
+      let ouvert = false, largeurFermee = 0;
+
+      function cible() {
+        const cr = cont.getBoundingClientRect(), lr = logo.getBoundingClientRect();
+        const max = Math.min(560, cr.right - (lr.right + 8));
+        return Math.max(largeurFermee + 90, max);
+      }
+      function ouvrir(focus, instant) {
+        if (!ouvert) {
+          ouvert = true;
+          largeurFermee = form.offsetWidth;
+          if (instant) {
+            // Après une recherche : déjà déployée, sans animation
+            form.classList.add('no-anim', 'is-open');
+            form.style.width = cible() + 'px';
+            void form.offsetWidth;
+            requestAnimationFrame(function () { requestAnimationFrame(function () { form.classList.remove('no-anim'); }); });
+          } else {
+            form.style.width = largeurFermee + 'px';
+            form.classList.add('is-open');
+            requestAnimationFrame(function () { form.style.width = cible() + 'px'; });
+          }
+        }
+        if (focus) { setTimeout(function () { input.focus(); }, 300); }
+      }
+
+      if (loupe) { loupe.addEventListener('click', function () { ouvrir(true); }); }
+      form.addEventListener('submit', function (e) {
+        if (!ouvert) { e.preventDefault(); ouvrir(true); return; }
+        try { sessionStorage.setItem('lavacheRechercheOuverte', '1'); } catch (err) {}
+      });
+      // Un changement de filtre (Today's / 25 déc / 31 déc) recharge la page : la recherche reste déployée
+      document.querySelectorAll('.filter-pill').forEach(function (a) {
+        a.addEventListener('click', function () {
+          if (ouvert) { try { sessionStorage.setItem('lavacheRechercheOuverte', '1'); } catch (err) {} }
+        });
+      });
+      // Rechargement après une recherche : on la remet déployée tout de suite
+      let reste = false;
+      try { reste = sessionStorage.getItem('lavacheRechercheOuverte') === '1'; sessionStorage.removeItem('lavacheRechercheOuverte'); } catch (err) {}
+      if (reste || input.value.trim() !== '') { ouvrir(false, true); }
+      window.addEventListener('resize', function () { if (ouvert) form.style.width = cible() + 'px'; });
+      window.addEventListener('load', function () { setTimeout(function () { ouvrir(false); }, 2500); });
+    })();
 
     function createAdRow(n) {
       if (!LAVACHE_PUBS.length) return document.createDocumentFragment();

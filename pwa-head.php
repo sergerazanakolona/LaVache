@@ -1,6 +1,6 @@
 <?php
-// Icône et manifeste de l'application (écran d'accueil du smartphone).
-// À inclure juste avant </head> :  <?php include __DIR__ . '/pwa-head.php'; ?>
+/* Icône et manifeste de l'application (écran d'accueil du smartphone).
+   À inclure juste avant la balise de fin du head de chaque page. */
 ?>
   <link rel="manifest" href="/manifest.webmanifest">
   <link rel="icon" type="image/png" sizes="32x32" href="/icons/favicon-32.png">
