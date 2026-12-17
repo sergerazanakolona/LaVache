@@ -174,6 +174,14 @@
       ctx.fillStyle = '#111'; ctx.fillText(t, cx, y + 15);
       y += 22;
     }
+
+    // Lien écrit dans l'image (visible même si le texte du message est perdu)
+    if (d.url) {
+      var u = String(d.url).replace(/^https?:\/\//, ''), fs = 11;
+      ctx.fillStyle = '#0d6efd';
+      do { ctx.font = '400 ' + fs + 'px ' + SANS; fs -= 0.5; } while (ctx.measureText(u).width > inner && fs > 7);
+      y += 18; ctx.fillText(u, cx, y);
+    }
     return y + 14 + M;
   }
 
@@ -198,6 +206,8 @@
 
   window.lavachePartagerImage = function (d) {
     d.date = d.date || window.lavacheDateHeure();
+    // Copie le lien dans le presse-papiers (à coller en légende si l'application ignore le texte)
+    try { if (d.url && navigator.clipboard) { navigator.clipboard.writeText(d.url).catch(function () {}); } } catch (e) {}
     return loadLogo().then(function (logo) {
       var canvas = dessiner(d, logo);
       return new Promise(function (res) { canvas.toBlob(res, 'image/png'); });
