@@ -320,3 +320,12 @@ function lavacheFiltreVille(array $vi, bool $avecTypeChambre = false): array
     }
     return [$sql, $params];
 }
+
+/** Lien court d'une offre : https://lavache.app/lavache-69E7DBF4 (à partir du code de suivi « LAVACHE-69E7DBF4 »). */
+function lavacheLienCourt(string $baseUrl, string $codeSuivi): string
+{
+    if (!preg_match('/^LAVACHE-([0-9A-F]{8})$/i', trim($codeSuivi), $m)) {
+        return '';
+    }
+    return rtrim($baseUrl, '/') . '/lavache-' . strtoupper($m[1]);
+}

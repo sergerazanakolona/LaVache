@@ -83,6 +83,26 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'reser
 
 // ---------- Date des offres affichées : aujourd'hui, ou une date spéciale (?d=25-12) ----------
 $datesSpeciales = lavacheDatesSpeciales();
+
+// Lien court /lavache-XXXXXXXX (réécrit par .htaccess en ?code=XXXXXXXX) : retrouve l'offre et sa date
+$offreOuvrir = 0;
+$codeCourt = (string) ($_GET['code'] ?? '');
+if (preg_match('/^[0-9A-Fa-f]{8}$/', $codeCourt)) {
+    try {
+        $stCode = $pdo->prepare("SELECT id, date_offre FROM offres WHERE code_suivi = :c LIMIT 1");
+        $stCode->execute([':c' => 'LAVACHE-' . strtoupper($codeCourt)]);
+        if ($rowCode = $stCode->fetch()) {
+            $offreOuvrir = (int) $rowCode['id'];
+            foreach ($datesSpeciales as $cd => $ds0) {
+                if ($ds0['date'] === (string) $rowCode['date_offre']) { $_GET['d'] = $cd; }
+            }
+        }
+    } catch (Throwable $e) {
+        $offreOuvrir = 0;
+    }
+} elseif (preg_match('/^\d+$/', (string) ($_GET['offre'] ?? ''))) {
+    $offreOuvrir = (int) $_GET['offre'];
+}
 $codeDate   = (string) ($_GET['d'] ?? '');
 $dateListe  = $today;
 if (isset($datesSpeciales[$codeDate])) {
@@ -926,8 +946,9 @@ $shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' :
 
             $codePromo = (string) ($o['code_suivi'] ?? '');
             $shareText = "Offre LaVache : {$nom} — {$type} à " . number_format($prix, 2, ',', ' ') . " €";
-            $shareUrl  = $shareBase . '/index.php?offre=' . urlencode((string) ($o['id'] ?? $index))
-                       . ($codeDate !== '' ? '&d=' . urlencode($codeDate) : '');
+            $shareUrl  = lavacheLienCourt($shareBase, $codePromo)
+                       ?: ($shareBase . '/index.php?offre=' . urlencode((string) ($o['id'] ?? $index))
+                          . ($codeDate !== '' ? '&d=' . urlencode($codeDate) : ''));
             $waLink    = 'https://wa.me/?text=' . urlencode($shareText . ' ' . $shareUrl);
             $telLink   = $tel !== '' ? 'tel:' . $tel : '';
             $mailLink  = $email !== '' ? 'mailto:' . $email . '?subject=' . rawurlencode("Demande de réservation - {$nom}") : '';
@@ -1268,8 +1289,8 @@ $shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' :
 
     // Lien partagé (?offre=ID) : ouvre directement la modale de l'offre
     (function () {
-      const id = new URLSearchParams(location.search).get('offre');
-      if (!id || !/^\d+$/.test(id)) return;
+      const id = <?= (int) $offreOuvrir ?>;
+      if (!id) return;
       window.addEventListener('load', function () {
         const b = document.querySelector('.act-eye[data-offre-id="' + id + '"]');
         if (b) b.click();

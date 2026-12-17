@@ -793,7 +793,7 @@ $shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' :
           }
           // Lien partagé : l'offre du jour sur LaVache si elle existe, sinon la fiche de l'hôtel sur LaVache
           $lienLavache = $offreIdJour > 0
-              ? $shareBase . '/index.php?offre=' . $offreIdJour
+              ? (lavacheLienCourt($shareBase, $codePromo) ?: $shareBase . '/index.php?offre=' . $offreIdJour)
               : $shareBase . '/plus-hotels-rooms.php?q=' . urlencode($nom);
           $shareText = "Hôtel LaVache : {$nom}";
           $waLink    = 'https://wa.me/?text=' . urlencode($shareText . ' ' . $safeDirectUrl);

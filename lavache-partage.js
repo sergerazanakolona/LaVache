@@ -175,13 +175,6 @@
       y += 22;
     }
 
-    // Lien écrit dans l'image (visible même si le texte du message est perdu)
-    if (d.url) {
-      var u = String(d.url).replace(/^https?:\/\//, ''), fs = 11;
-      ctx.fillStyle = '#0d6efd';
-      do { ctx.font = '400 ' + fs + 'px ' + SANS; fs -= 0.5; } while (ctx.measureText(u).width > inner && fs > 7);
-      y += 18; ctx.fillText(u, cx, y);
-    }
     return y + 14 + M;
   }
 
