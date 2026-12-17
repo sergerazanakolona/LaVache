@@ -1,5 +1,6 @@
 <?php
 require_once __DIR__ . '/offres-lib.php';
+require_once __DIR__ . '/pubs.php';
 
 // Chargement de config.php (compatible depuis lavache/hotels/hotels.php ou la racine)
 $configPath = file_exists(__DIR__ . '/../../config.php')
@@ -1031,13 +1032,25 @@ $shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' :
       window.lavachePartagerImage(lavacheDonneesHotel(btn));
     });
 
-    function createAdRow() {
+    // Pubs : liste dans pubs.php, affichées à tour de rôle (départ aléatoire)
+    const LAVACHE_PUBS = <?= json_encode(lavachePubsActives(), JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE) ?>;
+    let lavachePubDepart = Math.floor(Math.random() * Math.max(1, LAVACHE_PUBS.length));
+
+    function createAdRow(n) {
+      if (!LAVACHE_PUBS.length) return document.createDocumentFragment();
+      const pub = LAVACHE_PUBS[(lavachePubDepart + n) % LAVACHE_PUBS.length];
       const adRow = document.createElement('div');
       adRow.className = 'lavache-ad-row';
       const img = document.createElement('img');
-      img.src = 'pub.jpg';
-      img.alt = 'Publicité';
-      adRow.appendChild(img);
+      img.src = pub.image;
+      img.alt = pub.alt || 'Publicité';
+      if (pub.lien) {
+        const a = document.createElement('a');
+        a.href = pub.lien; a.target = '_blank'; a.rel = 'noopener sponsored';
+        a.appendChild(img); adRow.appendChild(a);
+      } else {
+        adRow.appendChild(img);
+      }
       return adRow;
     }
 
@@ -1049,8 +1062,9 @@ $shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' :
         row => !row.classList.contains('is-hidden')
       );
 
+      let n = 0;
       for (let i = 4; i < visibleRows.length - 1; i += 5) {
-        visibleRows[i].insertAdjacentElement('afterend', createAdRow());
+        visibleRows[i].insertAdjacentElement('afterend', createAdRow(n++));
       }
     }
 
