@@ -17,7 +17,10 @@ $password = '';
 // Sur OVH : créez config.local.php à côté de ce fichier, avec vos vrais identifiants :
 //   <?php
 //   $host = 'votre-serveur.mysql.db'; $dbname = '...'; $username = '...'; $password = '...';
-if (is_file(__DIR__ . '/config.local.php')) {
+$isLocal = in_array($_SERVER['HTTP_HOST'] ?? '', ['localhost', '127.0.0.1'])
+        || strpos($_SERVER['HTTP_HOST'] ?? '', 'localhost:') === 0;
+
+if (!$isLocal && is_file(__DIR__ . '/config.local.php')) {
     require __DIR__ . '/config.local.php';
 }
 
