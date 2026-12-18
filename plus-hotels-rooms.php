@@ -49,7 +49,13 @@ function cleanHotelText(string $text): string
 $search = trim((string) ($_GET['q'] ?? ''));
 $params = [':today' => $today];
 $where = '';
-if ($search !== '') {
+// Lien court /h-1234 (réécrit par .htaccess en ?hotel=1234) : cet hôtel seulement, modale ouverte
+$hotelOuvrir = preg_match('/^\d+$/', (string) ($_GET['hotel'] ?? '')) ? (int) $_GET['hotel'] : 0;
+if ($hotelOuvrir > 0) {
+    $where = 'WHERE h.id = :hid';
+    $params[':hid'] = $hotelOuvrir;
+    $search = '';
+} elseif ($search !== '') {
     $where = "WHERE (h.nom LIKE :q1 OR h.ville LIKE :q2 OR h.code_postal LIKE :q3 OR h.adresse LIKE :q4)";
     foreach ([':q1', ':q2', ':q3', ':q4'] as $k) {
         $params[$k] = '%' . $search . '%';
@@ -366,6 +372,10 @@ $shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' :
     }
     .search-loupe { cursor: pointer; padding: 0 0.15rem; }
     .case-search.no-anim, .case-search.no-anim .filter-search { transition: none !important; }
+
+    /* Lien court /h-ID : seule la modale s'affiche */
+    body.mode-hotel .lavache-navbar,
+    body.mode-hotel .page-wrap { display: none !important; }
 
     .page-wrap {
       max-width: var(--row-max);
@@ -761,7 +771,7 @@ $shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' :
   </style>
   <?php include __DIR__ . '/pwa-head.php'; ?>
 </head>
-<body>
+<body class="<?= $hotelOuvrir > 0 ? 'mode-hotel' : '' ?>">
   <div class="lavache-top-line" aria-hidden="true"></div>
 
   <nav class="navbar lavache-navbar sticky-top" id="lavacheMainNavbar">
@@ -821,7 +831,7 @@ $shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' :
           $scheme   = strtolower((string) parse_url($directUrl, PHP_URL_SCHEME));
           $safeDirectUrl = ($directUrl !== '' && filter_var($directUrl, FILTER_VALIDATE_URL) && in_array($scheme, ['http', 'https'], true))
               ? $directUrl
-              : ($shareBase . '/plus-hotels-rooms.php?q=' . urlencode($nom));
+              : ($shareBase . '/h-' . $hid);
 
           $offreIdJour = (int) ($h['offre_id'] ?? 0);
           $codePromo   = (string) ($h['code_suivi'] ?? '');
@@ -832,7 +842,7 @@ $shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' :
           // Lien partagé : l'offre du jour sur LaVache si elle existe, sinon la fiche de l'hôtel sur LaVache
           $lienLavache = $offreIdJour > 0
               ? (lavacheLienCourt($shareBase, $codePromo) ?: $shareBase . '/index.php?offre=' . $offreIdJour)
-              : $shareBase . '/plus-hotels-rooms.php?q=' . urlencode($nom);
+              : $shareBase . '/h-' . $hid;
           $shareText = "Hôtel LaVache : {$nom}";
           $waLink    = 'https://wa.me/?text=' . urlencode($shareText . ' ' . $safeDirectUrl);
           $telLink   = $tel !== '' ? 'tel:' . $tel : '';
@@ -859,6 +869,7 @@ $shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' :
               data-hotel-etoiles="<?= $etoiles ?>"
               data-hotel-adresse="<?= htmlspecialchars($addr, ENT_QUOTES, 'UTF-8') ?>"
               data-hotel-url="<?= htmlspecialchars($safeDirectUrl, ENT_QUOTES, 'UTF-8') ?>"
+              data-hotel-id="<?= (int) $hid ?>"
               data-hotel-code="<?= htmlspecialchars($codePromo, ENT_QUOTES, 'UTF-8') ?>"
               data-hotel-share="<?= htmlspecialchars($waLink, ENT_QUOTES, 'UTF-8') ?>"
               data-hotel-sharelink="<?= htmlspecialchars($lienLavache, ENT_QUOTES, 'UTF-8') ?>"
@@ -876,6 +887,7 @@ $shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' :
               data-hotel-etoiles="<?= $etoiles ?>"
               data-hotel-adresse="<?= htmlspecialchars($addr, ENT_QUOTES, 'UTF-8') ?>"
               data-hotel-url="<?= htmlspecialchars($safeDirectUrl, ENT_QUOTES, 'UTF-8') ?>"
+              data-hotel-id="<?= (int) $hid ?>"
               data-hotel-code="<?= htmlspecialchars($codePromo, ENT_QUOTES, 'UTF-8') ?>"
               data-hotel-share="<?= htmlspecialchars($waLink, ENT_QUOTES, 'UTF-8') ?>"
               data-hotel-sharelink="<?= htmlspecialchars($lienLavache, ENT_QUOTES, 'UTF-8') ?>"
@@ -1015,7 +1027,7 @@ $shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' :
         if (codeBox) {
           codeBox.innerHTML = code !== ''
             ? 'Code promo : <strong id="rHotelCode"></strong>'
-            : 'Code LaVache <strong id="rHotelCode" hidden></strong>';
+            : 'Code LaVache ' + (btn.getAttribute('data-hotel-id') || '') + '<strong id="rHotelCode" hidden></strong>';
           const codeEl = document.getElementById('rHotelCode');
           if (code !== '') { codeEl.textContent = code; }
           codeBox.style.display = 'inline-block';
@@ -1050,7 +1062,7 @@ $shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' :
         addr: btn.getAttribute('data-hotel-adresse') || '',
         type: '', price: '',
         code: btn.getAttribute('data-hotel-code') || '',
-        codeLibre: 'Code LaVache',
+        codeLibre: 'Code LaVache ' + (btn.getAttribute('data-hotel-id') || ''),
         info: '',
         url: btn.getAttribute('data-hotel-sharelink') || '',
         tel: (btn.getAttribute('data-hotel-tel') || '') !== '',
@@ -1133,6 +1145,22 @@ $shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' :
         setTimeout(function () {
           if (window.requestIdleCallback) { requestIdleCallback(function () { ouvrir(false); }, { timeout: 1500 }); } else { ouvrir(false); }
         }, 2500);
+      });
+    })();
+
+
+    // Lien court /h-ID : ouvre la modale de l'hôtel
+    (function () {
+      const id = <?= (int) $hotelOuvrir ?>;
+      if (!id) return;
+      window.addEventListener('load', function () {
+        const b = document.querySelector('.row-eye-btn[data-hotel-id="' + id + '"]');
+        if (!b) { location.replace('plus-hotels-rooms.php'); return; }
+        // Quand la modale est fermée, on montre la liste complète
+        document.getElementById('modalReserverHotel').addEventListener('hidden.bs.modal', function () {
+          location.replace('plus-hotels-rooms.php');
+        });
+        b.click();
       });
     })();
 

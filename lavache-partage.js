@@ -216,7 +216,7 @@
       if (!blob) return;
       var file = new File([blob], 'lavache-offre.png', { type: 'image/png' });
       if (navigator.canShare && navigator.canShare({ files: [file] })) {
-        return navigator.share({ files: [file], title: 'LaVache', text: d.hotel + (d.url ? '\n' + d.url : '') }).catch(function () {});
+        return navigator.share({ files: [file], text: d.url || d.hotel }).catch(function () {});
       }
       var a = document.createElement('a');
       a.href = URL.createObjectURL(blob); a.download = 'lavache-offre.png';
