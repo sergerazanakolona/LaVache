@@ -145,11 +145,19 @@
       if (d.info) { ctx.font = '400 10.9px ' + SANS; ctx.fillStyle = '#6c757d'; ctx.fillText(d.info, cx, y + 47); }
       y += bh;
     } else {
-      // Fiche hôtel : bouton vert « Réserver en direct »
-      var gx = x0 + 15, gw = CW - 30, gh = 40;
-      if (fond) { ctx.fillStyle = '#198754'; rr(ctx, gx, y, gw, gh, 9); ctx.fill(); }
-      ctx.fillStyle = '#ffffff'; ctx.font = '400 14.4px ' + SANS; ctx.fillText('Réserver en direct', cx, y + 25);
-      y += gh;
+      // Fiche hôtel : cadre avec « Réserver en direct ▶ »
+      var bx2 = x0 + 15, bw2 = CW - 30, bh2 = 40;
+      if (fond) { ctx.strokeStyle = '#f1aeb5'; ctx.lineWidth = 1; rr(ctx, bx2 + 0.5, y + 0.5, bw2 - 1, bh2 - 1, 7); ctx.stroke(); }
+      ctx.font = '400 14px ' + VERD;
+      var tx = 'Réserver en direct', tw2 = ctx.measureText(tx).width, tot2 = tw2 + 5 + 13, p2 = cx - tot2 / 2, ly2 = y + 25;
+      if (fond) {
+        ctx.setLineDash([3, 3]); ctx.strokeStyle = '#ced4da'; ctx.fillStyle = '#f8f9fa';
+        rr(ctx, p2 - 7, ly2 - 15, tot2 + 14, 22, 6); ctx.fill(); ctx.stroke(); ctx.setLineDash([]);
+      }
+      ctx.textAlign = 'left'; ctx.fillStyle = '#146c43'; ctx.fillText(tx, p2, ly2); p2 += tw2 + 5;
+      ctx.beginPath(); ctx.moveTo(p2, ly2 - 10); ctx.lineTo(p2 + 9, ly2 - 5); ctx.lineTo(p2, ly2); ctx.closePath(); ctx.fill();
+      ctx.textAlign = 'center';
+      y += bh2;
     }
 
     // Logo + icônes
@@ -167,9 +175,9 @@
     y += 34 + 14;
 
     // Code promo
-    if (d.code) {
+    if (d.code || d.codeLibre) {
       ctx.font = '400 11.7px ' + SANS;
-      var t = 'Code promo : ' + d.code, tw = ctx.measureText(t).width + 16;
+      var t = d.code ? 'Code promo : ' + d.code : d.codeLibre, tw = ctx.measureText(t).width + 16;
       if (fond) { ctx.fillStyle = '#f8f9fa'; rr(ctx, cx - tw / 2, y, tw, 22, 7); ctx.fill(); }
       ctx.fillStyle = '#111'; ctx.fillText(t, cx, y + 15);
       y += 22;

@@ -1,7 +1,4 @@
 <?php
-ini_set('display_errors', 1);
-ini_set('display_startup_errors', 1);
-error_reporting(E_ALL);
 // =============================================
 // index.php
 // Splash vache.png + vache.mp3 (synchronisés)
@@ -513,6 +510,9 @@ $shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' :
       gap: 0.3rem;
       min-height: 30px;
       overflow: hidden;
+      will-change: width;
+      contain: layout paint;
+      backface-visibility: hidden;
       transition: width 1.8s cubic-bezier(0.45, 0, 0.25, 1), top 0.35s ease, box-shadow 0.6s ease, background-color 1.2s ease, border-color 1.2s ease;
     }
     .case-search .filter-search {
@@ -524,7 +524,7 @@ $shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' :
       opacity: 0;
       transition: opacity 1.2s ease 0.3s, padding 0.8s ease, background-color 1.2s ease;
     }
-    .case-search.is-open { background: rgba(255, 255, 255, 0.35); border-color: rgba(203, 213, 225, 0.7); box-shadow: none; -webkit-backdrop-filter: blur(1.5px); backdrop-filter: blur(1.5px); }
+    .case-search.is-open { background: rgba(255, 255, 255, 0.35); border-color: rgba(203, 213, 225, 0.7); box-shadow: none; }
     .case-search.is-open { min-height: 44px; padding-top: 0.2rem; padding-bottom: 0.2rem; }
     .case-search.is-open .filter-search {
       min-height: 34px;
@@ -1359,7 +1359,8 @@ $shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' :
           } else {
             form.style.width = largeurFermee + 'px';
             form.classList.add('is-open');
-            requestAnimationFrame(function () { form.style.width = cible() + 'px'; });
+            void form.offsetWidth;
+            requestAnimationFrame(function () { requestAnimationFrame(function () { form.style.width = cible() + 'px'; }); });
           }
         }
         if (focus) { setTimeout(function () { input.focus(); }, 300); }

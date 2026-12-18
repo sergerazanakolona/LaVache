@@ -286,19 +286,6 @@ $shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' :
       transition: width 0.25s ease, box-shadow 0.25s ease, background-color 0.25s ease;
     }
 
-    .case-search.is-partial-overlay {
-      position: absolute;
-      top: 50%;
-      right: 1rem;
-      transform: translateY(-50%);
-      width: 205px;
-      max-width: calc(100% - 76px);
-      background: rgba(255, 255, 255, 0.96);
-      border-color: #cbd5e1;
-      box-shadow: -4px 2px 12px rgba(15, 23, 42, 0.08);
-      z-index: 12;
-    }
-
     .search-loupe {
       color: #6c757d;
       font-size: 0.88rem;
@@ -317,10 +304,6 @@ $shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' :
       width: 150px;
       min-width: 0;
       flex: 1 1 auto;
-    }
-
-    .case-search.is-partial-overlay .filter-search {
-      width: 100%;
     }
 
     .filter-search:focus {
@@ -355,6 +338,9 @@ $shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' :
       height: auto;
       min-height: 30px;
       overflow: hidden;
+      will-change: width;
+      contain: layout paint;
+      backface-visibility: hidden;
       transition: width 1.8s cubic-bezier(0.45, 0, 0.25, 1), box-shadow 0.6s ease, background-color 1.2s ease, border-color 1.2s ease;
     }
     .case-search .filter-search {
@@ -366,7 +352,7 @@ $shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' :
       opacity: 0;
       transition: opacity 1.2s ease 0.3s, padding 0.8s ease, background-color 1.2s ease;
     }
-    .case-search.is-open { background: rgba(255, 255, 255, 0.35); border-color: rgba(203, 213, 225, 0.7); box-shadow: none; -webkit-backdrop-filter: blur(1.5px); backdrop-filter: blur(1.5px); min-height: 44px; padding-top: 0.2rem; padding-bottom: 0.2rem; }
+    .case-search.is-open { background: rgba(255, 255, 255, 0.35); border-color: rgba(203, 213, 225, 0.7); box-shadow: none; min-height: 44px; padding-top: 0.2rem; padding-bottom: 0.2rem; }
     .case-search.is-open .filter-search {
       min-height: 34px;
       height: 34px;
@@ -547,53 +533,44 @@ $shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' :
 
     /* Modale "réserver" compacte (cadre resserré + texte d'information et Continuer) */
     .modal-new-reserver .modal-dialog {
-      max-width: 310px;
-      width: calc(100vw - 1.5rem);
+      max-width: 305px;
       margin: 0.75rem auto;
     }
-
     .modal-new-reserver .modal-content {
-      border-radius: 0.85rem;
-      box-shadow: 0 14px 34px rgba(15, 23, 42, 0.22);
+      border-radius: 0.95rem;
+      box-shadow: 0 10px 28px rgba(0,0,0,0.24);
       background-color: #ffffff;
-      color: #111827;
-      border: 1px solid #e5e7eb;
+      color: #111;
     }
-
     .modal-new-reserver .modal-header {
       position: relative;
       display: flex;
       justify-content: center;
       align-items: center;
-      padding: 0.65rem 2.1rem 0.3rem;
-      border-bottom: none;
+      padding: 0.55rem 1.8rem 0.2rem;
     }
-
     .modal-new-reserver .modal-date {
-      font-size: 0.75rem;
-      color: #6b7280;
-      font-weight: 500;
+      font-size: 0.72rem;
+      color: #495057;
+      font-weight: 600;
       font-variant-numeric: tabular-nums;
       text-align: center;
       white-space: nowrap;
     }
-
     .modal-new-reserver .btn-close {
       position: absolute;
-      right: 0.65rem;
+      right: 0.55rem;
       top: 50%;
       transform: translateY(-50%);
       margin: 0;
-      font-size: 0.65rem;
-      padding: 0.25rem;
+      font-size: 0.62rem;
+      padding: 0.3rem;
     }
-
     .modal-new-reserver .modal-body {
-      padding: 0.2rem 0.9rem 0.9rem;
+      padding: 0.25rem 0.85rem 0.75rem;
       text-align: center;
-      line-height: 1.35;
+      line-height: 1.3;
     }
-
     .modal-new-reserver .modal-hotel-line {
       display: flex;
       align-items: center;
@@ -601,99 +578,127 @@ $shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' :
       gap: 0.3rem;
       flex-wrap: wrap;
     }
-
     .modal-new-reserver .modal-hotel {
       font-size: 0.96rem;
       font-weight: 600;
-      color: #111827;
-      text-transform: uppercase;
+      color: #000;
+      text-transform: lowercase;
+      font-variant: small-caps;
       letter-spacing: 0.03em;
     }
-
     .modal-new-reserver .modal-addr {
-      font-size: 0.8rem;
-      color: #6b7280;
-      margin-top: 0.2rem;
+      font-size: 0.73rem;
+      color: #495057;
+      margin-top: 0.15rem;
     }
-
+    .modal-new-reserver .modal-room-price {
+      margin-top: 0.45rem;
+      padding: 0.3rem 0.5rem;
+      background: none;
+      border: 1px solid #f1aeb5;
+      border-radius: 0.45rem;
+      font-family: Verdana, Geneva, sans-serif;
+      font-size: 14px;
+      font-weight: 400;
+      color: #dc3545;
+    }
+    .modal-new-reserver .modal-price {
+      font-family: Verdana, Geneva, sans-serif;
+      font-size: 14px;
+      font-weight: 400;
+      color: #dc3545;
+      margin-left: 0.25rem;
+    }
     .modal-new-reserver .modal-actions {
       display: flex;
       flex-direction: column;
       align-items: center;
-      gap: 0.55rem;
-      margin: 0.7rem 0 0.65rem;
+      gap: 0.45rem;
+      margin: 0.6rem 0 0.55rem;
     }
-
-    .modal-new-reserver .btn-reserver-direct {
-      background-color: #198754;
-      border-color: #198754;
-      color: #ffffff;
-      border-radius: 0.55rem;
-      padding: 0.55rem 0.85rem;
-      font-size: 0.9rem;
-      font-weight: 400;
-      line-height: 1.35;
-      width: 100%;
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      text-align: center;
-    }
-
-    .modal-new-reserver .btn-reserver-direct span {
-      display: block;
-      font-weight: 400;
-    }
-
-    .modal-new-reserver .btn-reserver-direct:hover,
-    .modal-new-reserver .btn-reserver-direct:focus {
-      background-color: #157347;
-      border-color: #146c43;
-      color: #ffffff;
-    }
-
     .modal-new-reserver .modal-contact-icons {
       display: flex;
       justify-content: center;
       align-items: center;
       gap: 0.55rem;
     }
-
+    .modal-new-reserver .modal-logo {
+      width: 30px;
+      height: 30px;
+      object-fit: contain;
+      margin-right: 0.15rem;
+    }
     .modal-new-reserver .modal-icon-btn {
-      width: 36px;
-      height: 36px;
-      border-radius: 0.5rem;
+      width: 34px;
+      height: 34px;
+      border-radius: 0.55rem;
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      background: #f8fafc;
-      color: #6b7280;
+      background: #f1f3f5;
+      color: #212529;
       font-size: 0.92rem;
       text-decoration: none;
-      border: 1px solid #e5e7eb;
-      transition: background-color 0.15s ease, color 0.15s ease;
+      border: 1px solid #dee2e6;
+      transition: background 0.15s ease;
     }
-
     .modal-new-reserver .modal-icon-btn:hover {
-      background: #e9ecef;
-      color: #111827;
+      background: #e2e6ea;
+      color: #000;
     }
-
     .modal-new-reserver .modal-icon-btn.is-off {
       opacity: 0.35;
       pointer-events: none;
     }
-
     .modal-new-reserver .modal-code {
-      font-size: 0.76rem;
-      color: #6b7280;
-      background: #f8fafc;
-      border: 1px dashed #d1d5db;
+      font-size: 0.73rem;
+      color: #111;
+      background: #f8f9fa;
+      border: 0;
       border-radius: 0.45rem;
-      padding: 0.24rem 0.6rem;
+      padding: 0.2rem 0.5rem;
       display: inline-block;
     }
+    .modal-new-reserver .modal-code strong { font-weight: 400; }
+    .modal-new-reserver .modal-direct {
+      font-size: 0.68rem;
+      color: #6c757d;
+      margin-top: 0.1rem;
+      font-family: var(--bs-body-font-family, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif);
+      white-space: nowrap;
+    }
+
+    .modal-new-reserver .room-line {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-wrap: nowrap;
+      white-space: nowrap;
+      gap: 0.25rem 0.6rem;
+    }
+    .modal-new-reserver .room-line .modal-price { margin-left: 0; }
+
+    /* Cadre rouge : « Réserver en direct ▶ » à la place du tarif */
+    .modal-new-reserver #rDirectLink {
+      display: inline-block;
+      padding: 0 0.35rem;
+      background: #f8f9fa;
+      border: 1px dashed #ced4da;
+      border-radius: 0.4rem;
+      box-shadow: none;
+      line-height: 1.2;
+      text-decoration: none;
+    }
+    .modal-new-reserver #rDirectLink:hover,
+    .modal-new-reserver #rDirectLink:focus { background: #f8f9fa; border-color: #146c43; }
+    .modal-new-reserver #rDirectLink .btn-go {
+      font-family: Verdana, Geneva, sans-serif;
+      font-size: 14px;
+      font-weight: 400;
+      color: #146c43;
+    }
+    .modal-new-reserver #rDirectLink .btn-go i { font-size: 1em; vertical-align: -0.1em; }
+    .modal-new-reserver .stars { font-size: 0.72rem; color: #ffc107; flex-shrink: 0; }
 
     @media (max-width: 576px) {
       :root {
@@ -734,11 +739,6 @@ $shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' :
       .search-play {
         width: 24px;
         height: 24px;
-      }
-      .case-search.is-partial-overlay {
-        right: 0.65rem;
-        width: 156px;
-        max-width: calc(100% - 62px);
       }
       .hotel-row-card {
         padding: 0.55rem 0.65rem;
@@ -915,23 +915,28 @@ $shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' :
   <div class="modal fade modal-new-reserver" id="modalReserverHotel" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
       <div class="modal-content">
-        <div class="modal-header">
+        <div class="modal-header border-0">
           <span class="modal-date" id="rModalDate">— | 00:00:00</span>
           <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fermer"></button>
         </div>
         <div class="modal-body">
           <div class="modal-hotel-line">
             <span class="modal-hotel" id="rHotelNom"></span>
-            <span class="hotel-stars" id="rHotelEtoiles"></span>
+            <span class="stars" id="rHotelEtoiles"></span>
           </div>
           <div class="modal-addr" id="rHotelAdresse"></div>
 
-          <div class="modal-actions">
-            <a id="rDirectLink" href="#" target="_blank" rel="noopener" class="btn btn-reserver-direct">
-              <span>Réserver en direct</span>
-            </a>
+          <div class="modal-room-price">
+            <div class="room-line">
+              <a id="rDirectLink" href="#" target="_blank" rel="noopener" class="btn btn-sm">
+                <span class="btn-go">Réserver en direct <i class="bi bi-play-fill"></i></span>
+              </a>
+            </div>
+          </div>
 
+          <div class="modal-actions">
             <div class="modal-contact-icons">
+              <img src="vache.png" alt="LaVache" class="modal-logo">
               <a id="rShareLink" href="#" target="_blank" rel="noopener" class="modal-icon-btn js-share-modal" title="Partager (image)">
                 <i class="bi bi-share"></i>
               </a>
@@ -984,21 +989,10 @@ $shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' :
       }
     }
 
-    function enablePartialSearchOverlay() {
-      const searchBox = document.getElementById('lavacheCaseSearch');
-      if (searchBox) {
-        searchBox.classList.add('is-partial-overlay');
-        syncLavacheNavHeight();
-      }
-    }
-
     syncLavacheNavHeight();
     updateLavacheClock();
     setInterval(updateLavacheClock, 1000);
     window.addEventListener('resize', syncLavacheNavHeight);
-    window.addEventListener('load', function () {
-      setTimeout(enablePartialSearchOverlay, 2000);
-    });
 
     document.querySelectorAll('.btn-open-reserver-modal').forEach(function (btn) {
       btn.addEventListener('click', function () {
@@ -1016,9 +1010,16 @@ $shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' :
         document.getElementById('rHotelAdresse').textContent = adresse !== '' ? adresse : 'Adresse non renseignée';
         document.getElementById('rDirectLink').setAttribute('href', url);
         document.getElementById('rShareLink').setAttribute('href', share);
-        document.getElementById('rHotelCode').textContent = code;
+        // Sans offre du jour : pas de code promo, on affiche simplement « Code LaVache »
         const codeBox = document.getElementById('rHotelCode').closest('.modal-code');
-        if (codeBox) { codeBox.style.display = code !== '' ? 'inline-block' : 'none'; }
+        if (codeBox) {
+          codeBox.innerHTML = code !== ''
+            ? 'Code promo : <strong id="rHotelCode"></strong>'
+            : 'Code LaVache <strong id="rHotelCode" hidden></strong>';
+          const codeEl = document.getElementById('rHotelCode');
+          if (code !== '') { codeEl.textContent = code; }
+          codeBox.style.display = 'inline-block';
+        }
 
         const callEl = document.getElementById('rCallLink');
         if (tel !== '') {
@@ -1049,6 +1050,7 @@ $shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' :
         addr: btn.getAttribute('data-hotel-adresse') || '',
         type: '', price: '',
         code: btn.getAttribute('data-hotel-code') || '',
+        codeLibre: 'Code LaVache',
         info: '',
         url: btn.getAttribute('data-hotel-sharelink') || '',
         tel: (btn.getAttribute('data-hotel-tel') || '') !== '',
@@ -1104,7 +1106,8 @@ $shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' :
           } else {
             form.style.width = largeurFermee + 'px';
             form.classList.add('is-open');
-            requestAnimationFrame(function () { form.style.width = cible() + 'px'; });
+            void form.offsetWidth;
+            requestAnimationFrame(function () { requestAnimationFrame(function () { form.style.width = cible() + 'px'; }); });
           }
         }
         if (focus) { setTimeout(function () { input.focus(); }, 300); }
@@ -1126,7 +1129,11 @@ $shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' :
       try { reste = sessionStorage.getItem('lavacheRechercheOuverte') === '1'; sessionStorage.removeItem('lavacheRechercheOuverte'); } catch (err) {}
       if (reste || input.value.trim() !== '') { ouvrir(false, true); }
       window.addEventListener('resize', function () { if (ouvert) form.style.width = cible() + 'px'; });
-      window.addEventListener('load', function () { setTimeout(function () { ouvrir(false); }, 2500); });
+      window.addEventListener('load', function () {
+        setTimeout(function () {
+          if (window.requestIdleCallback) { requestIdleCallback(function () { ouvrir(false); }, { timeout: 1500 }); } else { ouvrir(false); }
+        }, 2500);
+      });
     })();
 
     function createAdRow(n) {
