@@ -657,6 +657,11 @@ $shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' :
       text-align: center; color: #6c757d;
     }
 
+    /* Lien partagé (lavache-XXXXXXXX ou ?offre=ID) : seule la modale s'affiche */
+    body.mode-offre #splash,
+    body.mode-offre .lavache-navbar,
+    body.mode-offre .wrap { display: none !important; }
+
     .modal-compact .modal-dialog {
       max-width: 305px;
       margin: 0.75rem auto;
@@ -890,7 +895,7 @@ $shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' :
   </style>
   <?php include __DIR__ . '/pwa-head.php'; ?>
 </head>
-<body>
+<body class="<?= $offreOuvrir > 0 ? 'mode-offre' : '' ?>">
 
   <div id="splash">
     <img src="vache.png" alt="LaVache" class="splash-logo">
@@ -1392,7 +1397,12 @@ $shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' :
       if (!id) return;
       window.addEventListener('load', function () {
         const b = document.querySelector('.act-eye[data-offre-id="' + id + '"]');
-        if (b) b.click();
+        if (!b) { location.replace('index.php'); return; }
+        // Quand la modale est fermée, on montre la page complète
+        document.getElementById('modalBooking').addEventListener('hidden.bs.modal', function () {
+          location.replace('index.php');
+        });
+        b.click();
       });
     })();
 
