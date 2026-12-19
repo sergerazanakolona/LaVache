@@ -15,9 +15,20 @@
 function lavachePubsActives(): array
 {
     $pubs = [
-        ['image' => 'pub.jpg', 'lien' => '', 'alt' => 'Publicité', 'debut' => '', 'fin' => '', 'actif' => true],
+    ['image' => 'pub/tourismer1.jpg',
+     'lien'  => 'https://www.tourismer.org/en/',
+     'alt'   => 'Responsible Tourism Indian Ocean',
+     'debut' => '2026-12-19',
+     'fin'   => '2026-12-20',
+     'actif' => true],
+    ['image' => 'pub/sergeessai.png',
+     'lien'  => 'https://www.tourismer.org/en/',
+     'alt'   => 'Responsible Tourism Indian Ocean',
+     'debut' => '2026-12-19',
+     'fin'   => '2026-12-20',
+     'actif' => true],
+];
         // ['image' => 'pub/exemple.jpg', 'lien' => 'https://www.exemple.fr', 'alt' => 'Exemple', 'debut' => '2026-12-20', 'fin' => '2027-01-05', 'actif' => true],
-    ];
 
     $today = (new DateTime('today', new DateTimeZone('Europe/Paris')))->format('Y-m-d');
     $out = [];
