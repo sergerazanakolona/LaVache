@@ -1,5 +1,7 @@
-# À AJOUTER dans le fichier .htaccess à la racine du site (le créer s'il n'existe pas)
-# Lien court d'une offre : https://lavache.app/lavache-69E7DBF4
+# Liens courts
+# Offre : https://lavache.app/lavache-69E7DBF4
+# Hôtel : https://lavache.app/h-1234
 
 RewriteEngine On
 RewriteRule ^lavache-([0-9A-Fa-f]{8})/?$ index.php?code=$1 [L,QSA]
+RewriteRule ^h-([0-9]+)/?$ plus-hotels-rooms.php?hotel=$1 [L,QSA]
