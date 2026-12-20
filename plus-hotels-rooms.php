@@ -1,6 +1,7 @@
 <?php
 require_once __DIR__ . '/offres-lib.php';
 require_once __DIR__ . '/pubs.php';
+require_once __DIR__ . '/vedette.php';
 
 // Chargement de config.php (compatible depuis lavache/hotels/hotels.php ou la racine)
 $configPath = file_exists(__DIR__ . '/../../config.php')
@@ -106,6 +107,22 @@ if ($search !== '') {
 }
 if ($hotels === null) {
     $hotels = $chargerHotels($where, $params);
+}
+
+// Hôtels en vedette (vedette.php) : en première ligne, hors recherche
+if ($search === '') {
+    $idsVedette = lavacheVedettesIds();
+    $dejaLa = array_map(static fn($r) => (int) $r['id'], $hotels);
+    $manquants = [];
+    foreach (array_reverse($idsVedette) as $idV) {
+        if (!in_array($idV, $dejaLa, true)) {
+            try {
+                $rowV = $chargerHotels('WHERE h.id = :hid', [':today' => $today, ':hid' => $idV]);
+                if (!empty($rowV)) { $manquants[] = $rowV[0]; }
+            } catch (Throwable $e) { /* hôtel introuvable : ignoré */ }
+        }
+    }
+    $hotels = lavacheMettreEnTete(array_merge(array_reverse($manquants), $hotels), 'id', $idsVedette);
 }
 
 $shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' : 'http')
