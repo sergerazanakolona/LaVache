@@ -27,6 +27,7 @@ $configPath = file_exists(__DIR__ . '/../../config.php')
 require_once $configPath;
 require_once __DIR__ . '/offres-lib.php';
 require_once __DIR__ . '/pubs.php';
+require_once __DIR__ . '/vedette.php';
 $today = lavacheAujourdhui();
 
 if (empty($_SESSION['csrf_token'])) {
@@ -226,6 +227,11 @@ try {
 }
 }
 
+// Hôtels en vedette (vedette.php) : en première ligne, hors recherche
+if ($search === '' && is_array($offres)) {
+    $offres = lavacheMettreEnTete($offres, 'hotel_id', lavacheVedettesIds());
+}
+
 $shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' : 'http')
            . '://' . ($_SERVER['HTTP_HOST'] ?? 'localhost')
            . rtrim(str_replace('\\', '/', dirname($_SERVER['SCRIPT_NAME'] ?? '/')), '/');
@@ -398,18 +404,34 @@ $shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' :
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      color: #0d6efd;
+      color: #3e2a1c;
+      background: #f3eadb;
+      border-radius: 4px;
       font-size: 0.88rem;
       line-height: 1;
+      padding: 0.1rem 0.45rem;
       text-decoration: none;
       flex-shrink: 0;
-      transition: color 0.15s ease, transform 0.15s ease;
+      transition: background 0.15s ease;
     }
 
-    .nav-mini-calendar-link:hover,
-    .nav-mini-calendar-link:focus {
-      color: #1d4ed8;
-      transform: scale(1.1);
+    .nav-mini-calendar-link .cal-svg {
+      display: block;
+      width: 1.45rem;
+      height: 1.6rem;
+    }
+
+    .nav-mini-calendar-link:hover {
+      background: #eadfca;
+      color: #3e2a1c;
+    }
+
+    .nav-mini-calendar-link:active,
+    .nav-mini-calendar-link:focus,
+    .nav-mini-calendar-link.active {
+      background: #8fe0a8;
+      color: #000000;
+      outline: none;
     }
 
     .lavache-nav-right {
@@ -835,8 +857,9 @@ $shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' :
       .nav-live-date {
         font-size: 0.7rem;
       }
-      .nav-mini-calendar-link {
-        font-size: 0.78rem;
+      .nav-mini-calendar-link .cal-svg {
+        width: 1.25rem;
+        height: 1.4rem;
       }
       .filter-search {
         width: 82px;
@@ -955,9 +978,9 @@ $shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' :
            href="<?= htmlspecialchars($pillQuery($actif ? '' : $code), ENT_QUOTES, 'UTF-8') ?>"
            <?= $actif ? 'aria-pressed="true"' : 'aria-pressed="false"' ?>><?= htmlspecialchars(['25-12' => '25 déc', '31-12' => '31 déc'][$code] ?? $ds['label'], ENT_QUOTES, 'UTF-8') ?></a>
       <?php endforeach; ?>
-      <a href="plus-hotels-rooms.php" class="nav-mini-calendar-link"
+      <a href="plus-hotels-rooms.php" class="nav-mini-calendar-link" onclick="this.classList.add('active')"
          title="Autres Dates et Hôtels" aria-label="Autres Dates et Hôtels">
-        <i class="bi bi-calendar3"></i>
+        <svg class="cal-svg" viewBox="0 0 100 110" aria-hidden="true" focusable="false"><rect x="8" y="16" width="84" height="90" rx="10" fill="#ffffff" fill-opacity="0.6"/><path d="M8 38V26a10 10 0 0 1 10-10h64a10 10 0 0 1 10 10v12z" fill="currentColor"/><g fill="currentColor"><rect x="22" y="4" width="10" height="20" rx="5"/><rect x="68" y="4" width="10" height="20" rx="5"/></g><g fill="currentColor"><rect x="17.0" y="48.0" width="10" height="10" rx="1.5"/><rect x="31.5" y="48.0" width="10" height="10" rx="1.5"/><rect x="46.0" y="48.0" width="10" height="10" rx="1.5"/><rect x="60.5" y="48.0" width="10" height="10" rx="1.5"/><rect x="75.0" y="48.0" width="10" height="10" rx="1.5"/><rect x="17.0" y="62.5" width="10" height="10" rx="1.5"/><rect x="31.5" y="62.5" width="10" height="10" rx="1.5"/><rect x="46.0" y="62.5" width="10" height="10" rx="1.5"/><rect x="60.5" y="62.5" width="10" height="10" rx="1.5"/><rect x="75.0" y="62.5" width="10" height="10" rx="1.5"/><rect x="17.0" y="77.0" width="10" height="10" rx="1.5"/><rect x="31.5" y="77.0" width="10" height="10" rx="1.5"/><rect x="46.0" y="77.0" width="10" height="10" rx="1.5"/><rect x="60.5" y="77.0" width="10" height="10" rx="1.5"/><rect x="75.0" y="77.0" width="10" height="10" rx="1.5"/><rect x="17.0" y="91.5" width="10" height="10" rx="1.5"/><rect x="31.5" y="91.5" width="10" height="10" rx="1.5"/><rect x="46.0" y="91.5" width="10" height="10" rx="1.5"/><rect x="60.5" y="91.5" width="10" height="10" rx="1.5"/><rect x="75.0" y="91.5" width="10" height="10" rx="1.5"/></g></svg>
       </a>
     </div>
     <div id="offersList">
