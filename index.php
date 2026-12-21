@@ -976,7 +976,7 @@ $shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' :
         <?php $actif = ($codeDate === $code); ?>
         <a class="filter-pill<?= $actif ? ' active' : '' ?>"
            href="<?= htmlspecialchars($pillQuery($actif ? '' : $code), ENT_QUOTES, 'UTF-8') ?>"
-           <?= $actif ? 'aria-pressed="true"' : 'aria-pressed="false"' ?>><?= htmlspecialchars(['25-12' => '25 déc', '31-12' => '31 déc'][$code] ?? $ds['label'], ENT_QUOTES, 'UTF-8') ?></a>
+           <?= $actif ? 'aria-pressed="true"' : 'aria-pressed="false"' ?>><?= htmlspecialchars(['25-12' => '25 déc', '31-12' => 'Saint Sylvestre'][$code] ?? $ds['label'], ENT_QUOTES, 'UTF-8') ?></a>
       <?php endforeach; ?>
       <a href="plus-hotels-rooms.php" class="nav-mini-calendar-link" onclick="this.classList.add('active')"
          title="Autres Dates et Hôtels" aria-label="Autres Dates et Hôtels">
@@ -1401,7 +1401,7 @@ $shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' :
         if (!ouvert) { e.preventDefault(); ouvrir(true); return; }
         try { sessionStorage.setItem('lavacheRechercheOuverte', '1'); } catch (err) {}
       });
-      // Un changement de filtre (Today's / 25 déc / 31 déc) recharge la page : la recherche reste déployée
+      // Un changement de filtre (Today's / 25 déc / Saint Sylvestre) recharge la page : la recherche reste déployée
       document.querySelectorAll('.filter-pill').forEach(function (a) {
         a.addEventListener('click', function () {
           if (ouvert) { try { sessionStorage.setItem('lavacheRechercheOuverte', '1'); } catch (err) {} }
