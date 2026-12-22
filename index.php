@@ -1121,7 +1121,7 @@ $shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' :
             <div class="room-line">
               <span id="mType"></span>
               <span class="modal-price" id="mPrice"></span>
-              <form method="post" action="index.php" target="_blank" class="m-0">
+              <form method="post" action="index.php" target="_blank" class="m-0" id="mDirectForm">
                 <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($_SESSION['csrf_token'], ENT_QUOTES, 'UTF-8') ?>">
                 <input type="hidden" name="action" value="reserver_direct">
                 <input type="hidden" name="offre_id" id="mOffreId" value="">
@@ -1500,5 +1500,17 @@ $shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' :
     })();
 
   </script>
+<script>
+  // « Réserver » : sur smartphone ou application installée, un nouvel onglet est souvent bloqué -> on ouvre dans le même onglet.
+  (function () {
+    const form = document.getElementById('mDirectForm');
+    if (!form) { return; }
+    form.addEventListener('submit', function () {
+      const standalone = (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || window.navigator.standalone === true;
+      const tactile = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
+      form.target = (standalone || tactile) ? '_self' : '_blank';
+    });
+  })();
+</script>
 </body>
 </html>
