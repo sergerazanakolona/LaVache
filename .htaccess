@@ -1,7 +1,11 @@
 # Liens courts
-# Offre : https://lavache.app/lavache-69E7DBF4
-# Hôtel : https://lavache.app/h-1234
+# Offre  : https://lavache.app/lavache-69E7DBF4
+# Hôtel  : https://lavache.app/h-1234
+# Hôtelier (lien personnel) : https://lavache.app/p-8f3k2a9d1c7e4b60
 
 RewriteEngine On
 RewriteRule ^lavache-([0-9A-Fa-f]{8})/?$ index.php?code=$1 [L,QSA]
 RewriteRule ^h-([0-9]+)/?$ plus-hotels-rooms.php?hotel=$1 [L,QSA]
+RewriteRule ^p-([0-9a-f]{16})$ hotel-offre.php?t=$1 [L,QSA]
+RewriteRule ^r-([0-9a-f]{16})$ ask-reponse.php?t=$1 [L,QSA]
+RewriteRule ^ask-([0-9]+)/?$ ask.php?h=$1 [L,QSA]

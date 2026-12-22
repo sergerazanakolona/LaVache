@@ -931,6 +931,11 @@ $shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' :
                title="Envoyer un e-mail">
               <i class="bi bi-envelope"></i>
             </a>
+
+            <a href="ask.php?h=<?= (int) $hid ?>"
+               class="row-icon-btn" title="Demander une chambre pour une date">
+              <i class="bi bi-calendar-check"></i>
+            </a>
           </div>
         </div>
       <?php endforeach; ?>
