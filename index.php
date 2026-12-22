@@ -1060,26 +1060,6 @@ $shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' :
                 réserver
               </button>
 
-              <button type="button"
-                      class="act act-eye btn-open-booking"
-                      title="Détails"
-                      data-bs-toggle="modal"
-                      data-bs-target="#modalBooking"
-                      data-offre-id="<?= $offreId ?>"
-                      data-date-offre="<?= htmlspecialchars((string) ($o['date_offre'] ?? ''), ENT_QUOTES, 'UTF-8') ?>"
-                      data-hotel="<?= htmlspecialchars($nom, ENT_QUOTES, 'UTF-8') ?>"
-                      data-etoiles="<?= $etoiles ?>"
-                      data-addr="<?= htmlspecialchars($addrLine, ENT_QUOTES, 'UTF-8') ?>"
-                      data-type="<?= htmlspecialchars($type, ENT_QUOTES, 'UTF-8') ?>"
-                      data-price="<?= htmlspecialchars(number_format($prix, 2, ',', ' ') . ' €', ENT_QUOTES, 'UTF-8') ?>"
-                      data-code="<?= htmlspecialchars($codePromo, ENT_QUOTES, 'UTF-8') ?>"
-                      data-share="<?= htmlspecialchars($waLink, ENT_QUOTES, 'UTF-8') ?>"
-                      data-share-url="<?= htmlspecialchars($shareUrl, ENT_QUOTES, 'UTF-8') ?>"
-                      data-tel="<?= htmlspecialchars($telLink, ENT_QUOTES, 'UTF-8') ?>"
-                      data-mail="<?= htmlspecialchars($mailLink, ENT_QUOTES, 'UTF-8') ?>">
-                <i class="bi bi-eye"></i>
-              </button>
-
               <a href="<?= htmlspecialchars($waLink, ENT_QUOTES, 'UTF-8') ?>"
                  target="_blank" rel="noopener"
                  class="act act-secondary js-share-row" title="Partager (image)">
@@ -1419,7 +1399,7 @@ $shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' :
       const id = <?= (int) $offreOuvrir ?>;
       if (!id) return;
       window.addEventListener('load', function () {
-        const b = document.querySelector('.act-eye[data-offre-id="' + id + '"]');
+        const b = document.querySelector('.btn-open-booking[data-offre-id="' + id + '"]');
         if (!b) { location.replace('index.php'); return; }
         // Quand la modale est fermée, on montre la page complète
         document.getElementById('modalBooking').addEventListener('hidden.bs.modal', function () {

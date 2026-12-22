@@ -894,26 +894,6 @@ $shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' :
               data-hotel-mail="<?= htmlspecialchars($mailLink, ENT_QUOTES, 'UTF-8') ?>"
             >réserver</button>
 
-            <button
-              type="button"
-              class="row-icon-btn row-eye-btn btn-open-reserver-modal"
-              title="Aperçu et réservation"
-              data-bs-toggle="modal"
-              data-bs-target="#modalReserverHotel"
-              data-hotel-nom="<?= htmlspecialchars($nom, ENT_QUOTES, 'UTF-8') ?>"
-              data-hotel-etoiles="<?= $etoiles ?>"
-              data-hotel-adresse="<?= htmlspecialchars($addr, ENT_QUOTES, 'UTF-8') ?>"
-              data-hotel-url="<?= htmlspecialchars($safeDirectUrl, ENT_QUOTES, 'UTF-8') ?>"
-              data-hotel-id="<?= (int) $hid ?>"
-              data-hotel-code="<?= htmlspecialchars($codePromo, ENT_QUOTES, 'UTF-8') ?>"
-              data-hotel-share="<?= htmlspecialchars($waLink, ENT_QUOTES, 'UTF-8') ?>"
-              data-hotel-sharelink="<?= htmlspecialchars($lienLavache, ENT_QUOTES, 'UTF-8') ?>"
-              data-hotel-tel="<?= htmlspecialchars($telLink, ENT_QUOTES, 'UTF-8') ?>"
-              data-hotel-mail="<?= htmlspecialchars($mailLink, ENT_QUOTES, 'UTF-8') ?>"
-            >
-              <i class="bi bi-eye"></i>
-            </button>
-
             <a href="<?= htmlspecialchars($waLink, ENT_QUOTES, 'UTF-8') ?>"
                target="_blank" rel="noopener"
                class="row-icon-btn js-share-row" title="Partager (image)">
@@ -1191,7 +1171,7 @@ $shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' :
       const id = <?= (int) $hotelOuvrir ?>;
       if (!id) return;
       window.addEventListener('load', function () {
-        const b = document.querySelector('.row-eye-btn[data-hotel-id="' + id + '"]');
+        const b = document.querySelector('.btn-open-reserver-modal[data-hotel-id="' + id + '"]');
         if (!b) { location.replace('plus-hotels-rooms.php'); return; }
         // Quand la modale est fermée, on montre la liste complète
         document.getElementById('modalReserverHotel').addEventListener('hidden.bs.modal', function () {
