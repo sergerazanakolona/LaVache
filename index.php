@@ -827,6 +827,7 @@ $shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' :
       transition: opacity 0.45s ease, visibility 0.45s ease;
     }
     #splash.hide { opacity: 0; visibility: hidden; pointer-events: none; }
+    html.sans-splash #splash { display: none !important; }
     .splash-logo {
       width: 80px; height: 80px; object-fit: contain; border-radius: 20px;
       background: #fff; padding: 10px;
@@ -919,6 +920,15 @@ $shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' :
   <?php include __DIR__ . '/pwa-head.php'; ?>
 </head>
 <body class="<?= $offreOuvrir > 0 ? 'mode-offre' : '' ?>">
+  <script>
+    // Changement de filtre de date (Today's / 25 déc / Saint Sylvestre) : pas de nouvelle animation vache + son
+    try {
+      if (sessionStorage.getItem('lavacheSansSplash') === '1') {
+        sessionStorage.removeItem('lavacheSansSplash');
+        document.documentElement.classList.add('sans-splash');
+      }
+    } catch (e) {}
+  </script>
 
   <div id="splash">
     <img src="vache.png" alt="LaVache" class="splash-logo">
@@ -1186,6 +1196,10 @@ $shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' :
     window.addEventListener('resize', syncNavHeight);
 
     window.addEventListener('load', function () {
+      if (document.documentElement.classList.contains('sans-splash')) {
+        if (window.lavacheRechercheOuvrir) { window.lavacheRechercheOuvrir(); }
+        return;
+      }
       const splash = document.getElementById('splash');
       const audio = document.getElementById('vacheAudio');
       const fallbackMs = 2500;
@@ -1384,6 +1398,7 @@ $shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' :
       // Un changement de filtre (Today's / 25 déc / Saint Sylvestre) recharge la page : la recherche reste déployée
       document.querySelectorAll('.filter-pill').forEach(function (a) {
         a.addEventListener('click', function () {
+          try { sessionStorage.setItem('lavacheSansSplash', '1'); } catch (err) {}
           if (ouvert) { try { sessionStorage.setItem('lavacheRechercheOuverte', '1'); } catch (err) {} }
         });
       });
