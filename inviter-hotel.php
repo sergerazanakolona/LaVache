@@ -44,12 +44,12 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         if (!$hotelCree) {
             $error = 'Aucun hôtel avec ce numéro.';
         } else {
-            $token = bin2hex(random_bytes(24));
+            $token = bin2hex(random_bytes(8)); // 16 caractères, lien court /p-…
             $now = new DateTime('now', new DateTimeZone('Europe/Paris'));
             $exp = (clone $now)->modify('+' . LAVACHE_INVITATION_JOURS . ' days');
             $ins = $pdo->prepare('INSERT INTO hotel_invitations (hotel_id, token_hash, expire_le, created_at) VALUES (?, ?, ?, ?)');
             $ins->execute([$hotelId, hash('sha256', $token), $exp->format('Y-m-d H:i:s'), $now->format('Y-m-d H:i:s')]);
-            $lien = $base . $dir . '/hotel-offre.php?t=' . $token;
+            $lien = $base . $dir . '/p-' . $token;
             $message = 'Lien créé. Copiez-le maintenant : il ne sera plus affiché (vous pourrez en créer un autre).';
         }
     }

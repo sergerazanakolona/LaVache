@@ -20,7 +20,7 @@ $token = (string) ($_GET['t'] ?? $_POST['t'] ?? '');
 $hotel = null;
 $invitationId = 0;
 
-if (preg_match('/^[0-9a-f]{48}$/', $token)) {
+if (preg_match('/^(?:[0-9a-f]{16}|[0-9a-f]{48})$/', $token)) {
     $stmt = $pdo->prepare("
         SELECT i.id AS inv_id, h.id, h.nom, h.etoiles, h.adresse, h.code_postal, h.ville, h.telephone, h.email, h.url
         FROM hotel_invitations i JOIN hotels h ON h.id = i.hotel_id
