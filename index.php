@@ -663,13 +663,17 @@ $shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' :
       text-decoration: none; width: 32px; height: 32px; font-size: 0.9rem; cursor: pointer;
     }
     .act:hover { background: #e2e6ea; color: #000; }
+    /* Bouton « réserver » : même police que plus-hotels-rooms.php */
     .act-book {
-      width: auto; padding: 0 0.6rem; height: 32px;
-      background: #198754; color: #fff; font-size: 0.78rem; font-weight: 600;
-      gap: 0.25rem; white-space: nowrap; border: 1px solid #157347;
+      width: auto; min-width: max-content; padding: 0 0.6rem; height: 30px;
+      background: #198754; color: #fff; font-size: 0.78rem; font-weight: 400;
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+      line-height: 1; text-transform: lowercase; font-variant: small-caps; font-variant-caps: small-caps;
+      letter-spacing: 0.02em;
+      gap: 0.25rem; white-space: nowrap; border: 1px solid #198754;
     }
     .act-book:hover, .act-book:focus {
-      background: #157347; color: #fff;
+      background: #157347; border-color: #146c43; color: #fff;
     }
     .act-eye { background: #e7f1ff; color: #0d6efd; }
     .act-eye:hover { background: #d0e3ff; color: #0a58ca; }
