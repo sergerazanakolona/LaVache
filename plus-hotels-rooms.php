@@ -962,7 +962,7 @@ $shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' :
 
           <div class="modal-room-price">
             <div class="room-line">
-              <a id="rDirectLink" href="#" target="_blank" rel="noopener" class="btn btn-sm">
+              <a id="rDirectLink" href="#" rel="noopener" class="btn btn-sm">
                 <span class="btn-go">Réserver en direct <i class="bi bi-play-fill"></i></span>
               </a>
             </div>
@@ -1027,6 +1027,21 @@ $shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' :
     updateLavacheClock();
     setInterval(updateLavacheClock, 1000);
     window.addEventListener('resize', syncLavacheNavHeight);
+
+    // Bouton « Réserver en direct » : ouverture fiable sur smartphone (application installée, bloqueurs de fenêtres).
+    (function () {
+      const lien = document.getElementById('rDirectLink');
+      if (!lien) { return; }
+      lien.removeAttribute('target');
+      lien.addEventListener('click', function (e) {
+        const url = lien.getAttribute('href') || '';
+        if (url === '' || url === '#') { e.preventDefault(); return; }
+        e.preventDefault();
+        const cible = new URL(url, window.location.href).href;
+        const w = window.open(cible, '_blank', 'noopener');
+        if (!w) { window.location.assign(cible); }
+      });
+    })();
 
     document.querySelectorAll('.btn-open-reserver-modal').forEach(function (btn) {
       btn.addEventListener('click', function () {
