@@ -289,7 +289,7 @@ $shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' :
     .filter-pill.active {
       background: #8fe0a8;
       color: #000000;
-      font-weight: 600;
+      font-weight: 400;
     }
 
     /* Bandeau d'information en bas de la barre de navigation */
@@ -653,7 +653,7 @@ $shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' :
     }
     .price {
       font-size: 1rem;
-      font-weight: 600;
+      font-weight: 400;
       color: #dc3545;
     }
     .actions { display: flex; align-items: center; gap: 0.3rem; flex-shrink: 0; }
