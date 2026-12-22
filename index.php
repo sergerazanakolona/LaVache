@@ -669,7 +669,7 @@ $shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' :
       background: #198754; color: #fff; font-size: 0.78rem; font-weight: 400;
       font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
       line-height: 1; text-transform: lowercase; font-variant: small-caps; font-variant-caps: small-caps;
-      letter-spacing: 0.02em;
+      letter-spacing: 0.02em; border-radius: 0.375rem;
       gap: 0.25rem; white-space: nowrap; border: 1px solid #198754;
     }
     .act-book:hover, .act-book:focus {
