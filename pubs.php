@@ -15,48 +15,27 @@
 function lavachePubsActives(): array
 {
     $pubs = [
-        ['image' => 'pub/AFRIQUE DU SUD.png', 'https://www.tourismer.org/voyage-responsable-afrique-du-sud/
-' => '', 'alt' => 'Afrique du Sud', '2026-12-23' => '', '2027-01-05' => '', 'actif' => true],
-        ['image' => 'pub/AUSTRALIE.png', 'https://www.tourismer.org/voyage-responsable-australie/
-' => '', 'alt' => 'Australie', '2026-12-23' => '', '2027-01-05' => '', 'actif' => true],
-        ['image' => 'pub/COMORES.png', 'https://www.tourismer.org/voyage-responsable-comores/
-' => '', 'alt' => 'Comores', '2026-12-23' => '', '2027-01-05' => '', 'actif' => true],
-        ['image' => 'pub/EMIRATS ARABES UNIS.png', 'https://www.tourismer.org/voyage-responsable-les-eau/
-' => '', 'alt' => 'Emirats Arabes Unis', '2026-12-23' => '', '2027-01-05' => '', 'actif' => true],
-        ['image' => 'pub/INDE.png', 'https://www.tourismer.org/voyage-responsable-inde/
-' => '', 'alt' => 'Inde', '2026-12-23' => '', '2027-01-05' => '', 'actif' => true],
-        ['image' => 'pub/INDONESIE.png', 'https://www.tourismer.org/voyage-responsable-indonesie/
-' => '', 'alt' => 'Indonesie', '2026-12-23' => '', '2027-01-05' => '', 'actif' => true],
-        ['image' => 'pub/KENYA.png', 'https://www.tourismer.org/voyage-responsable-kenya/
-' => '', 'alt' => 'Kenya', '2026-12-23' => '', '2027-01-05' => '', 'actif' => true],
-        ['image' => 'pub/LA REUNION.png', 'https://www.tourismer.org/voyage-responsable-la-reunion/
-' => '', 'alt' => 'La Reunion', '2026-12-23' => '', '2027-01-05' => '', 'actif' => true],
-        ['image' => 'pub/MADAGASCAR.png', 'https://www.tourismer.org/voyage-responsable-madagascar/
-' => '', 'alt' => 'Madagascar', '2026-12-23' => '', '2027-01-05' => '', 'actif' => true],
-        ['image' => 'pub/MALAISIE.png', 'https://www.tourismer.org/voyage-responsable-malaisie/
-' => '', 'alt' => 'Malaisie', '2026-12-23' => '', '2027-01-05' => '', 'actif' => true],
-        ['image' => 'pub/MALDIVES.png', 'https://www.tourismer.org/voyage-responsable-maldives/
-' => '', 'alt' => 'Maldives', '2026-12-23' => '', '2027-01-05' => '', 'actif' => true],
-        ['image' => 'pub/MAURICE.png', 'https://www.tourismer.org/voyage-responsable-maurice/
-' => '', 'alt' => 'Maurice', '2026-12-23' => '', '2027-01-05' => '', 'actif' => true],
-        ['image' => 'pub/MOZAMBIQUE.png', 'https://www.tourismer.org/voyage-responsable-mozambique/
-' => '', 'alt' => 'Mozambique', '2026-12-23' => '', '2027-01-05' => '', 'actif' => true],
-        ['image' => 'pub/OMAN.png', 'https://www.tourismer.org/voyage-responsable-oman/
-' => '', 'alt' => 'Oman', '2026-12-23' => '', '2027-01-05' => '', 'actif' => true],
-        ['image' => 'pub/SEYCHELLES.png', 'https://www.tourismer.org/voyage-responsable-seychelles/
-' => '', 'alt' => 'Seychelles', '2026-12-23' => '', '2027-01-05' => '', 'actif' => true],
-        ['image' => 'pub/SINGAPOUR.png', 'https://www.tourismer.org/voyage-responsable-singapour/
-' => '', 'alt' => 'Singapour', '2026-12-23' => '', '2027-01-05' => '', 'actif' => true],
-        ['image' => 'pub/SRI LANKA.png', 'https://www.tourismer.org/voyage-responsable-sri-lanka/
-' => '', 'alt' => 'Sri Lanka', '2026-12-23' => '', '2027-01-05' => '', 'actif' => true],
-        ['image' => 'pub/TANZANIE.png', 'https://www.tourismer.org/voyage-responsable-tanzanie/
-' => '', 'alt' => 'Tanzanie', '2026-12-23' => '', '2027-01-05' => '', 'actif' => true],
-        ['image' => 'pub/TASMANIE.png', 'https://www.tourismer.org/voyage-responsable-tasmanie/
-' => '', 'alt' => 'Tasmanie', '2026-12-23' => '', '2027-01-05' => '', 'actif' => true],
-        ['image' => 'pub/THAILANDE.png', 'https://www.tourismer.org/voyage-responsable-thailande/
-' => '', 'alt' => 'Thailande', '2026-12-23' => '', '2027-01-05' => '', 'actif' => true],
-        ['image' => 'pub/ZANZIBAR.png', 'https://www.tourismer.org/voyage-responsable-zanzibar/
-' => '', 'alt' => 'Zanzibar', '2026-12-23' => '', '2027-01-05' => '', 'actif' => true],
+        ['image' => 'pub/AFRIQUE DU SUD.jpg', 'lien' => 'https://www.tourismer.org/voyage-responsable-afrique-du-sud/', 'alt' => 'Afrique du Sud', 'debut' => '2026-12-23', 'fin' => '2027-01-05', 'actif' => true],
+        ['image' => 'pub/AUSTRALIE.jpg', 'lien' => 'https://www.tourismer.org/voyage-responsable-australie/', 'alt' => 'Australie', 'debut' => '2026-12-23', 'fin' => '2027-01-05', 'actif' => true],
+        ['image' => 'pub/COMORES.jpg', 'lien' => 'https://www.tourismer.org/voyage-responsable-comores/', 'alt' => 'Comores', 'debut' => '2026-12-23', 'fin' => '2027-01-05', 'actif' => true],
+        ['image' => 'pub/EMIRATS ARABES UNIS.jpg', 'lien' => 'https://www.tourismer.org/voyage-responsable-les-eau/', 'alt' => 'Emirats Arabes Unis', 'debut' => '2026-12-23', 'fin' => '2027-01-05', 'actif' => true],
+        ['image' => 'pub/INDE.jpg', 'lien' => 'https://www.tourismer.org/voyage-responsable-inde/', 'alt' => 'Inde', 'debut' => '2026-12-23', 'fin' => '2027-01-05', 'actif' => true],
+        ['image' => 'pub/INDONESIE.jpg', 'lien' => 'https://www.tourismer.org/voyage-responsable-indonesie/', 'alt' => 'Indonésie', 'debut' => '2026-12-23', 'fin' => '2027-01-05', 'actif' => true],
+        ['image' => 'pub/KENYA.jpg', 'lien' => 'https://www.tourismer.org/voyage-responsable-kenya/', 'alt' => 'Kenya', 'debut' => '2026-12-23', 'fin' => '2027-01-05', 'actif' => true],
+        ['image' => 'pub/LA REUNION.jpg', 'lien' => 'https://www.tourismer.org/voyage-responsable-la-reunion/', 'alt' => 'La Réunion', 'debut' => '2026-12-23', 'fin' => '2027-01-05', 'actif' => true],
+        ['image' => 'pub/MADAGASCAR.jpg', 'lien' => 'https://www.tourismer.org/voyage-responsable-madagascar/', 'alt' => 'Madagascar', 'debut' => '2026-12-23', 'fin' => '2027-01-05', 'actif' => true],
+        ['image' => 'pub/MALAISIE.jpg', 'lien' => 'https://www.tourismer.org/voyage-responsable-malaisie/', 'alt' => 'Malaisie', 'debut' => '2026-12-23', 'fin' => '2027-01-05', 'actif' => true],
+        ['image' => 'pub/MALDIVES.jpg', 'lien' => 'https://www.tourismer.org/voyage-responsable-maldives/', 'alt' => 'Maldives', 'debut' => '2026-12-23', 'fin' => '2027-01-05', 'actif' => true],
+        ['image' => 'pub/MAURICE.jpg', 'lien' => 'https://www.tourismer.org/voyage-responsable-maurice/', 'alt' => 'Maurice', 'debut' => '2026-12-23', 'fin' => '2027-01-05', 'actif' => true],
+        ['image' => 'pub/MOZAMBIQUE.jpg', 'lien' => 'https://www.tourismer.org/voyage-responsable-mozambique/', 'alt' => 'Mozambique', 'debut' => '2026-12-23', 'fin' => '2027-01-05', 'actif' => true],
+        ['image' => 'pub/OMAN.jpg', 'lien' => 'https://www.tourismer.org/voyage-responsable-oman/', 'alt' => 'Oman', 'debut' => '2026-12-23', 'fin' => '2027-01-05', 'actif' => true],
+        ['image' => 'pub/SEYCHELLES.jpg', 'lien' => 'https://www.tourismer.org/voyage-responsable-seychelles/', 'alt' => 'Seychelles', 'debut' => '2026-12-23', 'fin' => '2027-01-05', 'actif' => true],
+        ['image' => 'pub/SINGAPOUR.jpg', 'lien' => 'https://www.tourismer.org/voyage-responsable-singapour/', 'alt' => 'Singapour', 'debut' => '2026-12-23', 'fin' => '2027-01-05', 'actif' => true],
+        ['image' => 'pub/SRI LANKA.jpg', 'lien' => 'https://www.tourismer.org/voyage-sri-lanka/', 'alt' => 'Sri Lanka', 'debut' => '2026-12-23', 'fin' => '2027-01-05', 'actif' => true],
+        ['image' => 'pub/TANZANIE.jpg', 'lien' => 'https://www.tourismer.org/voyage-responsable-tanzanie/', 'alt' => 'Tanzanie', 'debut' => '2026-12-23', 'fin' => '2027-01-05', 'actif' => true],
+        ['image' => 'pub/TASMANIE.jpg', 'lien' => 'https://www.tourismer.org/voyage-responsable-tasmanie/', 'alt' => 'Tasmanie', 'debut' => '2026-12-23', 'fin' => '2027-01-05', 'actif' => true],
+        ['image' => 'pub/THAILANDE.jpg', 'lien' => 'https://www.tourismer.org/voyage-responsable-thailande/', 'alt' => 'Thaïlande', 'debut' => '2026-12-23', 'fin' => '2027-01-05', 'actif' => true],
+        ['image' => 'pub/ZANZIBAR.jpg', 'lien' => 'https://www.tourismer.org/voyage-zanzibar/', 'alt' => 'Zanzibar', 'debut' => '2026-12-23', 'fin' => '2027-01-05', 'actif' => true],
         // ['image' => 'pub/exemple.jpg', 'lien' => 'https://www.exemple.fr', 'alt' => 'Exemple', 'debut' => '2026-12-20', 'fin' => '2027-01-05', 'actif' => true],
     ];
 
