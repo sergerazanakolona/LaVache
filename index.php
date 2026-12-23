@@ -42,35 +42,42 @@ try {
     $hasUrlOffre = false;
 }
 
-if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'reserver_direct') {
-    $token   = $_POST['csrf_token'] ?? '';
-    $offreId = isset($_POST['offre_id']) ? (int) $_POST['offre_id'] : 0;
-
-    if (!hash_equals($_SESSION['csrf_token'], $token) || $offreId <= 0) {
+// Réservation : lien index.php?go=ID (comme plus-hotels-rooms.php) ; l'ancien formulaire POST reste accepté.
+$goId = 0;
+if ($_SERVER['REQUEST_METHOD'] === 'GET' && preg_match('/^\d+$/', (string) ($_GET['go'] ?? ''))) {
+    $goId = (int) $_GET['go'];
+} elseif ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'reserver_direct') {
+    if (!hash_equals($_SESSION['csrf_token'], (string) ($_POST['csrf_token'] ?? ''))) {
         header('Location: index.php', true, 302);
         exit;
     }
+    $goId = (int) ($_POST['offre_id'] ?? 0);
+}
 
+if ($goId > 0) {
     $selectUrl = $hasUrlOffre ? "o.url_offre, h.url AS hotel_url" : "NULL AS url_offre, h.url AS hotel_url";
     $stmtRedir = $pdo->prepare("
-        SELECT o.id AS offre_id, o.hotel_id, {$selectUrl}
+        SELECT o.id AS offre_id, o.hotel_id, h.nom AS hotel_nom, h.telephone AS hotel_tel, {$selectUrl}
         FROM offres o
         JOIN hotels h ON o.hotel_id = h.id
         WHERE o.id = :id
           AND o.statut = 'active'
-          AND o.date_offre >= '{$today}'
+          AND o.date_offre >= :today
         LIMIT 1
     ");
-    $stmtRedir->execute([':id' => $offreId]);
+    $stmtRedir->execute([':id' => $goId, ':today' => $today]);
     $rowOffre = $stmtRedir->fetch();
 
-    if ($rowOffre) {
-        lavacheEnregistrerClic($pdo, (int) $rowOffre['offre_id'], (int) $rowOffre['hotel_id']);
-        $cible = trim((string) ($rowOffre['url_offre'] ?? ''));
-        if ($cible === '') {
-            $cible = trim((string) ($rowOffre['hotel_url'] ?? ''));
-        }
+    if (!$rowOffre) {
+        header('Location: index.php', true, 302);
+        exit;
+    }
 
+    lavacheEnregistrerClic($pdo, (int) $rowOffre['offre_id'], (int) $rowOffre['hotel_id']);
+
+    // Lien de l'offre en priorité ; s'il est absent ou invalide, site de l'hôtel
+    foreach ([$rowOffre['url_offre'] ?? '', $rowOffre['hotel_url'] ?? ''] as $cible) {
+        $cible = trim((string) $cible);
         $scheme = strtolower((string) parse_url($cible, PHP_URL_SCHEME));
         if ($cible !== '' && filter_var($cible, FILTER_VALIDATE_URL) && in_array($scheme, ['http', 'https'], true)) {
             header('Location: ' . $cible, true, 302);
@@ -78,7 +85,15 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'reser
         }
     }
 
-    header('Location: index.php', true, 302);
+    // Aucun lien exploitable : message clair au lieu d'un retour silencieux à l'accueil
+    $telHotel = preg_replace('/[^0-9+]/', '', (string) ($rowOffre['hotel_tel'] ?? ''));
+    ?><!DOCTYPE html><html lang="fr"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Réservation - LaVache</title><link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet"></head>
+    <body class="bg-light"><div class="container py-5 text-center" style="max-width:420px">
+    <img src="vache.png" width="56" alt="LaVache"><h1 class="h6 mt-3"><?= htmlspecialchars((string) $rowOffre['hotel_nom'], ENT_QUOTES, 'UTF-8') ?></h1>
+    <p class="text-muted small">Cet hôtel n'a pas encore indiqué de lien de réservation en ligne.<?= $telHotel !== '' ? ' Vous pouvez le contacter par téléphone.' : '' ?></p>
+    <?php if ($telHotel !== ''): ?><a class="btn btn-success btn-sm" href="tel:<?= htmlspecialchars($telHotel, ENT_QUOTES, 'UTF-8') ?>">Appeler l'hôtel</a> <?php endif; ?>
+    <a class="btn btn-outline-secondary btn-sm" href="index.php">Retour</a></div></body></html><?php
     exit;
 }
 
@@ -584,41 +599,22 @@ $shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' :
     }
     .dash-row.is-hidden { display: none !important; }
 
-    .ad-row {
-      background: #fff;
-      border-radius: 1rem;
-      padding: 0.65rem;
-      margin-bottom: 0.65rem;
-      box-shadow: 0 2px 12px rgba(0,0,0,0.05);
-      border: 1px dashed #0d6efd;
-      text-align: center;
-    }
-    .ad-container {
-      position: relative;
-      width: 100%;
-      border-radius: 0.75rem;
-      overflow: hidden;
-      background: #f8f9fa;
-    }
-    .ad-image {
-      width: 100%;
-      height: auto;
-      max-height: 180px;
-      object-fit: cover;
-      display: block;
+    /* Encadré publicitaire : mêmes dimensions que plus-hotels-rooms.php */
+    .lavache-ad-row {
+      background-color: #ffffff;
+      border: 1px solid #e5e7eb;
       border-radius: 0.65rem;
+      padding: 0.45rem 0.65rem;
+      margin-bottom: 0.6rem;
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03);
+      overflow: hidden;
     }
-    .ad-badge {
-      position: absolute;
-      top: 6px;
-      right: 6px;
-      background: rgba(0, 0, 0, 0.65);
-      color: #fff;
-      font-size: 0.65rem;
-      padding: 2px 6px;
-      border-radius: 4px;
-      text-transform: uppercase;
-      letter-spacing: 0.5px;
+    .lavache-ad-row img {
+      display: block;
+      width: 100%;
+      max-height: 135px;
+      object-fit: cover;
+      border-radius: 0.45rem;
     }
 
     .col-left { display: flex; align-items: center; min-width: 0; }
@@ -663,20 +659,35 @@ $shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' :
       text-decoration: none; width: 32px; height: 32px; font-size: 0.9rem; cursor: pointer;
     }
     .act:hover { background: #e2e6ea; color: #000; }
-    /* Bouton « réserver » : même police que plus-hotels-rooms.php */
-    .act-book {
-      width: auto; min-width: max-content; padding: 0 0.6rem; height: 30px;
-      background: #198754; color: #fff; font-size: 0.78rem; font-weight: 400;
-      font-family: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-      line-height: 1; text-transform: lowercase; font-variant: small-caps; font-variant-caps: small-caps;
-      letter-spacing: 0.02em; border-radius: 0.375rem;
-      gap: 0.25rem; white-space: nowrap; border: 1px solid #198754;
+    /* Bouton « réserver » : identique à plus-hotels-rooms.php (.btn-publier-offre) */
+    .btn-publier-offre {
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      width: auto;
+      min-width: max-content;
+      height: 30px;
+      background-color: #198754;
+      border-color: #198754;
+      color: #ffffff;
+      font-size: 0.78rem;
+      font-weight: 400;
+      line-height: 1;
+      padding: 0 0.6rem;
+      white-space: nowrap !important;
+      word-break: keep-all;
+      text-transform: lowercase;
+      font-variant: small-caps;
+      font-variant-caps: small-caps;
+      letter-spacing: 0.02em;
+      flex: 0 0 auto !important;
     }
-    .act-book:hover, .act-book:focus {
-      background: #157347; border-color: #146c43; color: #fff;
+    .btn-publier-offre:hover,
+    .btn-publier-offre:focus {
+      background-color: #157347;
+      border-color: #146c43;
+      color: #ffffff;
     }
-    .act-eye { background: #e7f1ff; color: #0d6efd; }
-    .act-eye:hover { background: #d0e3ff; color: #0a58ca; }
     .act.is-off { opacity: 0.35; pointer-events: none; }
     .empty {
       background: #fff; border-radius: 1rem; padding: 2rem 1rem;
@@ -884,6 +895,14 @@ $shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' :
         gap: 0.4rem;
       }
       .act-secondary { display: none; }
+      .btn-publier-offre {
+        height: 27px;
+        padding: 0 0.45rem;
+        font-size: 0.72rem;
+      }
+      .lavache-ad-row img {
+        max-height: 95px;
+      }
     }
 
     .modal-compact .room-line {
@@ -897,8 +916,9 @@ $shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' :
     .modal-compact .room-line .modal-price { margin-left: 0; }
 
     /* « Réserver ▶ » : simple lien vert sous le tarif, sans case */
-    .modal-compact #mDirectBtn {
+    .modal-compact #mDirectLink {
       display: inline-block;
+      text-decoration: none;
       padding: 0 0.35rem;
       background: #f8f9fa;
       border: 1px dashed #ced4da;
@@ -906,19 +926,19 @@ $shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' :
       box-shadow: none;
       line-height: 1.2;
     }
-    .modal-compact #mDirectBtn:hover,
-    .modal-compact #mDirectBtn:focus {
+    .modal-compact #mDirectLink:hover,
+    .modal-compact #mDirectLink:focus {
       background: #f8f9fa;
       border-color: #146c43;
     }
-    .modal-compact #mDirectBtn .btn-go {
+    .modal-compact #mDirectLink .btn-go {
       font-family: Verdana, Geneva, sans-serif;
       font-size: 14px;
       font-weight: 400;
       color: #146c43;
       text-decoration: none;
     }
-    .modal-compact #mDirectBtn .btn-go i { font-size: 1em; vertical-align: -0.1em; }
+    .modal-compact #mDirectLink .btn-go i { font-size: 1em; vertical-align: -0.1em; }
 
   </style>
   <?php include __DIR__ . '/pwa-head.php'; ?>
@@ -1056,7 +1076,7 @@ $shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' :
 
             <div class="actions">
               <button type="button"
-                      class="act act-book btn-open-booking"
+                      class="btn btn-publier-offre btn-open-booking"
                       data-bs-toggle="modal"
                       data-bs-target="#modalBooking"
                       data-offre-id="<?= $offreId ?>"
@@ -1115,14 +1135,9 @@ $shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' :
             <div class="room-line">
               <span id="mType"></span>
               <span class="modal-price" id="mPrice"></span>
-              <form method="post" action="index.php" target="_blank" class="m-0" id="mDirectForm">
-                <input type="hidden" name="csrf_token" value="<?= htmlspecialchars($_SESSION['csrf_token'], ENT_QUOTES, 'UTF-8') ?>">
-                <input type="hidden" name="action" value="reserver_direct">
-                <input type="hidden" name="offre_id" id="mOffreId" value="">
-                <button type="submit" id="mDirectBtn" class="btn btn-sm">
-                  <span class="btn-go">Réserver <i class="bi bi-play-fill"></i></span>
-                </button>
-              </form>
+              <a id="mDirectLink" href="#" rel="noopener" class="btn btn-sm">
+                <span class="btn-go">Réserver <i class="bi bi-play-fill"></i></span>
+              </a>
             </div>
             <div class="modal-direct" id="mDateInfo">Tarif dernière minute valable aujourd'hui</div>
           </div>
@@ -1274,7 +1289,7 @@ $shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' :
         const mail = btn.getAttribute('data-mail') || '';
 
         document.getElementById('mDate').textContent = getFormattedFrenchDateTime();
-        document.getElementById('mOffreId').value = btn.getAttribute('data-offre-id') || '';
+        document.getElementById('mDirectLink').setAttribute('href', 'index.php?go=' + encodeURIComponent(btn.getAttribute('data-offre-id') || ''));
         document.getElementById('mHotel').textContent = btn.getAttribute('data-hotel') || '';
         document.getElementById('mStars').textContent = nbEtoiles > 0 ? '★'.repeat(nbEtoiles) : '';
         document.getElementById('mAddr').textContent = btn.getAttribute('data-addr') || '';
@@ -1436,30 +1451,22 @@ $shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' :
       if (!LAVACHE_PUBS.length) return document.createDocumentFragment();
       const pub = LAVACHE_PUBS[(lavachePubDepart + n) % LAVACHE_PUBS.length];
       const adRow = document.createElement('div');
-      adRow.className = 'ad-row';
-      const container = document.createElement('div');
-      container.className = 'ad-container';
+      adRow.className = 'lavache-ad-row';
       const img = document.createElement('img');
       img.src = pub.image;
       img.alt = pub.alt || 'Publicité';
-      img.className = 'ad-image';
-      const badge = document.createElement('span');
-      badge.className = 'ad-badge';
-      badge.textContent = 'Pub';
       if (pub.lien) {
         const a = document.createElement('a');
         a.href = pub.lien; a.target = '_blank'; a.rel = 'noopener sponsored';
-        a.appendChild(img); container.appendChild(a);
+        a.appendChild(img); adRow.appendChild(a);
       } else {
-        container.appendChild(img);
+        adRow.appendChild(img);
       }
-      container.appendChild(badge);
-      adRow.appendChild(container);
       return adRow;
     }
 
     function refreshAdsLayout() {
-      document.querySelectorAll('#offersList .ad-row').forEach(ad => ad.remove());
+      document.querySelectorAll('#offersList .lavache-ad-row').forEach(ad => ad.remove());
 
       const visibleRows = Array.from(document.querySelectorAll('#offersList .dash-row')).filter(
         row => !row.classList.contains('is-hidden')
@@ -1484,32 +1491,21 @@ $shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' :
       });
     });
 
-    // Au clic sur « Réserver en direct » : annonce de la redirection
+    // Bouton « Réserver » : ouverture fiable sur smartphone (application installée, bloqueurs de fenêtres) - comme plus-hotels-rooms.php
     (function () {
-      const btn = document.getElementById('mDirectBtn');
-      if (!btn) return;
-      const form = btn.closest('form');
-      const go = btn.querySelector('.btn-go');
-      const label = go ? go.innerHTML : '';
-      form.addEventListener('submit', function () {
-        if (go) { go.innerHTML = 'Redirection… <i class="bi bi-play-fill"></i>'; }
-        btn.disabled = true;
-        setTimeout(function () { if (go) { go.innerHTML = label; } btn.disabled = false; }, 4000);
+      const lien = document.getElementById('mDirectLink');
+      if (!lien) { return; }
+      lien.removeAttribute('target');
+      lien.addEventListener('click', function (e) {
+        const url = lien.getAttribute('href') || '';
+        e.preventDefault();
+        if (url === '' || url === '#') { return; }
+        const cible = new URL(url, window.location.href).href;
+        const w = window.open(cible, '_blank', 'noopener');
+        if (!w) { window.location.assign(cible); }
       });
     })();
 
   </script>
-<script>
-  // « Réserver » : sur smartphone ou application installée, un nouvel onglet est souvent bloqué -> on ouvre dans le même onglet.
-  (function () {
-    const form = document.getElementById('mDirectForm');
-    if (!form) { return; }
-    form.addEventListener('submit', function () {
-      const standalone = (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) || window.navigator.standalone === true;
-      const tactile = window.matchMedia && window.matchMedia('(pointer: coarse)').matches;
-      form.target = (standalone || tactile) ? '_self' : '_blank';
-    });
-  })();
-</script>
 </body>
 </html>
