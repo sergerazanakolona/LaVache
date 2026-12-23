@@ -605,7 +605,7 @@ $shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' :
       border: 1px solid #e5e7eb;
       border-radius: 0.65rem;
       padding: 0.45rem 0.65rem;
-      margin-bottom: 0.6rem;
+      margin-bottom: 0.12rem;
       box-shadow: 0 1px 2px rgba(0, 0, 0, 0.03);
       overflow: hidden;
     }
