@@ -951,6 +951,12 @@ $shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' :
         sessionStorage.removeItem('lavacheSansSplash');
         document.documentElement.classList.add('sans-splash');
       }
+      // Vache + son : une seule fois, à l'ouverture de l'application (session)
+      if (sessionStorage.getItem('lavacheSplashVu') === '1') {
+        document.documentElement.classList.add('sans-splash');
+      } else {
+        sessionStorage.setItem('lavacheSplashVu', '1');
+      }
     } catch (e) {}
   </script>
 
@@ -1216,6 +1222,8 @@ $shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' :
 
     window.addEventListener('load', function () {
       if (document.documentElement.classList.contains('sans-splash')) {
+        const a0 = document.getElementById('vacheAudio');
+        if (a0) { a0.remove(); }
         if (window.lavacheRechercheOuvrir) { window.lavacheRechercheOuvrir(); }
         return;
       }
@@ -1239,6 +1247,7 @@ $shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' :
           } catch (e) {}
         }
         splash?.classList.add('hide');
+        if (audio) { audio.removeAttribute('src'); audio.innerHTML = ''; audio.load(); audio.remove(); }
         setTimeout(function () { if (window.lavacheRechercheOuvrir) window.lavacheRechercheOuvrir(); }, 2500);
       }
 
