@@ -120,53 +120,116 @@ $dateLongue = (int) $dSyl->format('j') . ' ' . $moisFr[(int) $dSyl->format('n')]
   <title>Votre offre Saint-Sylvestre - LaVache</title>
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
   <style>
-    body { background:#f0f2f5; }
-    .carte { max-width:680px; margin:0 auto; background:#fff; border:1px solid #e2e8f0; border-radius:.9rem; box-shadow:0 3px 12px rgba(15,23,42,.05); }
+    :root { --or:#b08d4a; --encre:#1f2937; --vert:#198754; --rouge:#dc3545; }
+    html, body { min-height:100%; }
+    body {
+      margin:0; color:var(--encre);
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      /* Fond doux façon toile ivoire : motif étoiles/étincelles dessiné en SVG (créé pour LaVache) */
+      background-color:#eef0f3;
+      background-image:
+        linear-gradient(180deg, rgba(255,255,255,.55), rgba(238,240,243,.85)),
+        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120' viewBox='0 0 120 120'%3E%3Cg fill='none' stroke='%239aa5b4' stroke-width='1' stroke-linecap='round' opacity='.55'%3E%3Cpath d='M30 18v14M23 25h14M25 20l10 10M35 20L25 30'/%3E%3Cpath d='M88 78v10M83 83h10'/%3E%3Cpath d='M92 22l2 5 5 2-5 2-2 5-2-5-5-2 5-2z'/%3E%3Cpath d='M28 88l1.5 4 4 1.5-4 1.5-1.5 4-1.5-4-4-1.5 4-1.5z'/%3E%3Ccircle cx='60' cy='58' r='2'/%3E%3Ccircle cx='8' cy='60' r='1.5'/%3E%3Ccircle cx='112' cy='50' r='1.5'/%3E%3C/g%3E%3C/svg%3E");
+      background-attachment: fixed;
+    }
+    .serif { font-family: "Cormorant Garamond", "Playfair Display", Georgia, "Times New Roman", serif; }
+
+    .barre-haut { max-width:700px; margin:0 auto; display:flex; align-items:center; justify-content:space-between; }
+    .marque { display:flex; align-items:center; gap:.5rem; font-size:1.15rem; }
+    .lang { display:inline-flex; border:1px solid #cfd6de; background:rgba(255,255,255,.7); border-radius:.35rem; overflow:hidden; }
+    .lang button { border:0; background:transparent; padding:.3rem .8rem; font-size:.8rem; letter-spacing:.12em; color:#6b7280; }
+    .lang button.on { background:#e5e9ee; color:#111827; font-weight:700; }
+
+    .carte {
+      max-width:700px; margin:0 auto;
+      background:rgba(255,255,255,.88);
+      -webkit-backdrop-filter:blur(3px); backdrop-filter:blur(3px);
+      border:1px solid #e2e8f0; border-radius:.9rem;
+      box-shadow:0 6px 24px rgba(15,23,42,.10);
+    }
+    .accueil { text-align:center; padding:1.6rem 1.2rem 1.1rem; }
+    .accueil .bienvenue { font-style:italic; font-size:2.1rem; line-height:1.1; margin:0 0 .5rem; }
+    .accueil .hotel-nom { font-size:1.25rem; letter-spacing:.14em; text-transform:uppercase; margin:0; }
+    .accueil .hotel-adr { font-size:.78rem; letter-spacing:.16em; text-transform:uppercase; color:#6b7280; margin:.5rem 0 0; }
+    .filet { width:64px; height:2px; background:var(--encre); margin:.9rem auto; border:0; opacity:1; }
+    .accueil .texte { font-size:1.12rem; line-height:1.55; color:#374151; margin:0 auto; max-width:30rem; }
+    .accueil .texte b { color:var(--rouge); font-weight:700; }
+
+    .corps { padding:0 1.2rem 1.3rem; }
     .form-label { font-size:.78rem; font-weight:500; color:#374151; margin-bottom:.2rem; }
-    .titre-section { font-size:.78rem; font-weight:600; text-transform:uppercase; letter-spacing:.04em; color:#0d6efd; margin-bottom:.5rem; }
-    .bloc-offre { border:2px solid #dc3545; border-radius:.75rem; padding:.9rem 1rem; background:#fff7f7; }
+    .form-control, .form-select { border-radius:.6rem; background-color:rgba(255,255,255,.9); }
+    .titre-section { font-size:.78rem; font-weight:600; text-transform:uppercase; letter-spacing:.06em; color:#0d6efd; margin-bottom:.5rem; }
+    .bloc-offre { border:2px solid var(--rouge); border-radius:.75rem; padding:.9rem 1rem; background:#fff7f7; }
+    .bloc-offre .titre-section { color:var(--rouge); }
+    .note { font-size:.74rem; color:#6b7280; }
+    .btn-publier { background:var(--vert); border-color:var(--vert); color:#fff; border-radius:.6rem; font-weight:600; letter-spacing:.02em; }
+    .btn-publier:hover, .btn-publier:focus { background:#157347; border-color:#146c43; color:#fff; }
+    .pied { max-width:700px; margin:.8rem auto 0; text-align:center; font-size:.72rem; color:#6b7280; }
+    @media (max-width:576px) {
+      .accueil .bienvenue { font-size:1.8rem; }
+      .accueil .hotel-nom { font-size:1.05rem; letter-spacing:.1em; }
+      .accueil .texte { font-size:1.02rem; }
+    }
   </style>
   <?php include __DIR__ . '/pwa-head.php'; ?>
 </head>
 <body>
 <div class="container py-3">
-  <div class="d-flex align-items-center justify-content-center gap-2 mb-3">
-    <img src="vache.png" alt="LaVache" width="44" height="44">
-    <span class="fs-5">LaVache</span>
+  <div class="barre-haut mb-3">
+    <div class="marque">
+      <img src="vache.png" alt="LaVache" width="44" height="44">
+      <span>LaVache</span>
+    </div>
+    <div class="lang" role="group" aria-label="Langue / Language">
+      <button type="button" id="langFr" class="on">FR</button>
+      <button type="button" id="langEn">EN</button>
+    </div>
   </div>
 
-  <div class="carte p-3 p-sm-4">
+  <div class="carte">
   <?php if ($succes): ?>
-    <div class="text-center py-3">
+    <div class="accueil">
       <div class="fs-1">✅</div>
-      <h1 class="h5">Votre offre est publiée</h1>
-      <p class="mb-1"><strong><?= $h($v['nom']) ?></strong></p>
-      <p class="mb-1">Chambre <?= $h($succes['type']) ?> · <strong><?= number_format($succes['prix'], 0, ',', ' ') ?> €</strong> · nuit du <?= $h($dateLongue) ?></p>
-      <p class="text-muted small mb-3">Code promo : <strong><?= $h($succes['code']) ?></strong></p>
+      <h1 class="serif bienvenue" data-fr="Votre offre est publiée" data-en="Your offer is live">Votre offre est publiée</h1>
+      <p class="hotel-nom serif"><?= $h($v['nom']) ?></p>
+      <hr class="filet">
+      <p class="texte mb-1"><span data-fr="Chambre" data-en="Room">Chambre</span> <?= $h($succes['type']) ?> · <b style="color:inherit"><?= number_format($succes['prix'], 0, ',', ' ') ?> €</b> · <span data-fr="nuit du" data-en="night of">nuit du</span> <span class="dl"><?= $h($dateLongue) ?></span></p>
+      <p class="note mb-3"><span data-fr="Code promo :" data-en="Promo code:">Code promo :</span> <strong><?= $h($succes['code']) ?></strong></p>
+    </div>
+    <div class="corps text-center">
       <div class="input-group input-group-sm mb-2">
         <input type="text" id="lienOffre" class="form-control" value="<?= $h($succes['lien']) ?>" readonly>
-        <button class="btn btn-primary" type="button" id="copierOffre">Copier</button>
+        <button class="btn btn-publier" type="button" id="copierOffre" data-fr="Copier" data-en="Copy">Copier</button>
       </div>
-      <p class="text-muted small mb-3">Partagez ce lien : il ouvre directement votre offre.</p>
-      <a class="btn btn-sm btn-outline-secondary" href="hotel-offre.php?t=<?= $h($token) ?>">Modifier</a>
+      <p class="note mb-3" data-fr="Partagez ce lien : il ouvre directement votre offre." data-en="Share this link: it opens your offer directly.">Partagez ce lien : il ouvre directement votre offre.</p>
+      <a class="btn btn-sm btn-outline-secondary" href="hotel-offre.php?t=<?= $h($token) ?>" data-fr="Modifier" data-en="Edit">Modifier</a>
     </div>
   <?php else: ?>
-    <h1 class="h5 mb-1">Bonjour, publiez votre offre Saint-Sylvestre</h1>
-    <p class="text-muted small mb-3">Vérifiez les informations de votre hôtel (corrigez-les si besoin), puis saisissez votre offre. Elle est valable jusqu'à minuit le <?= $h($dateLongue) ?>.</p>
+    <div class="accueil">
+      <h1 class="serif bienvenue" data-fr="Bienvenue" data-en="Welcome">Bienvenue</h1>
+      <p class="hotel-nom serif"><?= $h($v['nom']) ?></p>
+      <p class="hotel-adr"><?= $h(trim($v['adresse'] . ($v['ville'] !== '' ? ' · ' . $v['ville'] : ''))) ?></p>
+      <hr class="filet">
+      <p class="texte serif">
+        <span data-fr="Publiez votre offre " data-en="Publish your offer ">Publiez votre offre </span><b data-fr="Saint-Sylvestre" data-en="New Year's Eve">Saint-Sylvestre</b><span data-fr=". Vérifiez les informations de votre hôtel (corrigez-les si besoin), puis saisissez votre offre. Elle est valable jusqu'à minuit le " data-en=". Check your hotel details (edit them if needed), then enter your offer. It is valid until midnight on ">. Vérifiez les informations de votre hôtel (corrigez-les si besoin), puis saisissez votre offre. Elle est valable jusqu'à minuit le </span><span class="dl"><?= $h($dateLongue) ?></span>.
+      </p>
+    </div>
+
+    <div class="corps">
     <?php if ($error): ?><div class="alert alert-danger py-2 small"><?= $h($error) ?></div><?php endif; ?>
 
     <form method="POST" autocomplete="off">
       <input type="hidden" name="csrf_token" value="<?= $h($_SESSION['csrf_token']) ?>">
       <input type="hidden" name="t" value="<?= $h($token) ?>">
 
-      <div class="titre-section">Votre hôtel</div>
+      <div class="titre-section" data-fr="Votre hôtel" data-en="Your hotel">Votre hôtel</div>
       <div class="row g-2">
         <div class="col-sm-8">
-          <label class="form-label">Nom de l'hôtel *</label>
+          <label class="form-label" data-fr="Nom de l'hôtel *" data-en="Hotel name *">Nom de l'hôtel *</label>
           <input type="text" name="nom" class="form-control" value="<?= $h($v['nom']) ?>" required maxlength="150">
         </div>
         <div class="col-sm-4">
-          <label class="form-label">Étoiles</label>
+          <label class="form-label" data-fr="Étoiles" data-en="Stars">Étoiles</label>
           <select name="etoiles" class="form-select">
             <?php for ($i = 1; $i <= 5; $i++): ?>
               <option value="<?= $i ?>"<?= (int) $v['etoiles'] === $i ? ' selected' : '' ?>><?= $i ?> ★</option>
@@ -174,19 +237,19 @@ $dateLongue = (int) $dSyl->format('j') . ' ' . $moisFr[(int) $dSyl->format('n')]
           </select>
         </div>
         <div class="col-12">
-          <label class="form-label">Adresse *</label>
+          <label class="form-label" data-fr="Adresse *" data-en="Address *">Adresse *</label>
           <input type="text" name="adresse" class="form-control" value="<?= $h($v['adresse']) ?>" required maxlength="255">
         </div>
         <div class="col-4 col-sm-3">
-          <label class="form-label">Code postal</label>
+          <label class="form-label" data-fr="Code postal" data-en="Postcode">Code postal</label>
           <input type="text" name="code_postal" class="form-control" value="<?= $h($v['code_postal']) ?>" maxlength="10">
         </div>
         <div class="col-8 col-sm-5">
-          <label class="form-label">Ville</label>
+          <label class="form-label" data-fr="Ville" data-en="City">Ville</label>
           <input type="text" name="ville" class="form-control" value="<?= $h($v['ville']) ?>" maxlength="100">
         </div>
         <div class="col-12 col-sm-4">
-          <label class="form-label">Téléphone</label>
+          <label class="form-label" data-fr="Téléphone" data-en="Phone">Téléphone</label>
           <input type="tel" name="telephone" class="form-control" value="<?= $h($v['telephone']) ?>" maxlength="30">
         </div>
         <div class="col-sm-6">
@@ -194,42 +257,76 @@ $dateLongue = (int) $dSyl->format('j') . ' ' . $moisFr[(int) $dSyl->format('n')]
           <input type="email" name="email" class="form-control" value="<?= $h($v['email']) ?>" maxlength="150">
         </div>
         <div class="col-sm-6">
-          <label class="form-label">Site web (bouton « Réserver »)</label>
+          <label class="form-label" data-fr="Site web (bouton « Réserver »)" data-en="Website (“Book” button)">Site web (bouton « Réserver »)</label>
           <input type="url" name="url" class="form-control" value="<?= $h($v['url']) ?>" placeholder="https://www.votrehotel.fr" maxlength="255">
         </div>
       </div>
 
       <div class="bloc-offre mt-3">
-        <div class="titre-section" style="color:#dc3545">Votre offre · nuit du <?= $h($dateLongue) ?></div>
+        <div class="titre-section"><span data-fr="Votre offre · nuit du" data-en="Your offer · night of">Votre offre · nuit du</span> <span class="dl"><?= $h($dateLongue) ?></span></div>
         <div class="row g-2">
           <div class="col-7">
-            <label class="form-label">Type de chambre *</label>
+            <label class="form-label" data-fr="Type de chambre *" data-en="Room type *">Type de chambre *</label>
             <select name="type_chambre" class="form-select" required>
-              <option value="">Choisir…</option>
+              <option value="" data-fr="Choisir…" data-en="Choose…">Choisir…</option>
               <?php foreach ($typesChambre as $t): ?>
                 <option value="<?= $h($t) ?>"<?= $v['type_chambre'] === $t ? ' selected' : '' ?>><?= $h($t) ?></option>
               <?php endforeach; ?>
             </select>
           </div>
           <div class="col-5">
-            <label class="form-label">Prix (€) *</label>
+            <label class="form-label" data-fr="Prix (€) *" data-en="Price (€) *">Prix (€) *</label>
             <input type="number" name="prix" class="form-control" min="<?= (int) LAVACHE_PRIX_MIN ?>" step="1" value="<?= $h($v['prix']) ?>" placeholder="min <?= (int) LAVACHE_PRIX_MIN ?>" required inputmode="numeric">
           </div>
         </div>
-        <div class="text-muted mt-2" style="font-size:.74rem">Tarif minimum <?= (int) LAVACHE_PRIX_MIN ?> €. Une offre = une nuit. En la renvoyant, vous remplacez votre offre précédente pour cette date.</div>
+        <div class="note mt-2" data-fr="Tarif minimum <?= (int) LAVACHE_PRIX_MIN ?> €. Une offre = une nuit. En la renvoyant, vous remplacez votre offre précédente pour cette date." data-en="Minimum rate €<?= (int) LAVACHE_PRIX_MIN ?>. One offer = one night. Sending it again replaces your previous offer for this date.">Tarif minimum <?= (int) LAVACHE_PRIX_MIN ?> €. Une offre = une nuit. En la renvoyant, vous remplacez votre offre précédente pour cette date.</div>
       </div>
 
-      <button type="submit" class="btn btn-primary w-100 mt-3">Publier mon offre</button>
+      <button type="submit" class="btn btn-publier w-100 mt-3" data-fr="Publier mon offre" data-en="Publish my offer">Publier mon offre</button>
+      <p class="note text-center mt-2 mb-0" data-fr="LaVache ne facture 21 € que si la nuit est vendue." data-en="LaVache only charges €21 if the night is sold.">LaVache ne facture 21 € que si la nuit est vendue.</p>
     </form>
+    </div>
   <?php endif; ?>
   </div>
+  <div class="pied">lavache.app</div>
 </div>
 <script>
-  document.getElementById('copierOffre')?.addEventListener('click', function () {
-    var el = document.getElementById('lienOffre'); el.select();
-    navigator.clipboard ? navigator.clipboard.writeText(el.value) : document.execCommand('copy');
-    this.textContent = 'Copié ✓';
-  });
+(function () {
+  var MOIS = {
+    en: ['January','February','March','April','May','June','July','August','September','October','November','December']
+  };
+  var dateIso = <?= json_encode($sylvestre) ?>;
+  var dateFr = <?= json_encode($dateLongue) ?>;
+  function dateEn() {
+    var p = dateIso.split('-');
+    return MOIS.en[parseInt(p[1], 10) - 1] + ' ' + parseInt(p[2], 10) + ', ' + p[0];
+  }
+  function appliquer(lang) {
+    document.documentElement.lang = lang;
+    document.querySelectorAll('[data-fr]').forEach(function (el) {
+      var t = el.getAttribute('data-' + lang);
+      if (t !== null) { el.textContent = t; }
+    });
+    document.querySelectorAll('.dl').forEach(function (el) { el.textContent = (lang === 'en') ? dateEn() : dateFr; });
+    document.getElementById('langFr').classList.toggle('on', lang === 'fr');
+    document.getElementById('langEn').classList.toggle('on', lang === 'en');
+    try { localStorage.setItem('lavacheLangHotelier', lang); } catch (e) {}
+  }
+  document.getElementById('langFr').addEventListener('click', function () { appliquer('fr'); });
+  document.getElementById('langEn').addEventListener('click', function () { appliquer('en'); });
+  var l = 'fr';
+  try { l = localStorage.getItem('lavacheLangHotelier') || ((navigator.language || 'fr').slice(0, 2) === 'fr' ? 'fr' : 'en'); } catch (e) {}
+  if (l !== 'fr') { appliquer('en'); }
+
+  var cp = document.getElementById('copierOffre');
+  if (cp) {
+    cp.addEventListener('click', function () {
+      var el = document.getElementById('lienOffre'); el.select();
+      navigator.clipboard ? navigator.clipboard.writeText(el.value) : document.execCommand('copy');
+      cp.textContent = (document.documentElement.lang === 'en') ? 'Copied ✓' : 'Copié ✓';
+    });
+  }
+})();
 </script>
 </body>
 </html>
