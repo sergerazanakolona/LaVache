@@ -86,8 +86,9 @@ if ($hotel && !$injoignable && !$opposition && $_SERVER['REQUEST_METHOD'] === 'P
             $error = 'Vous avez déjà envoyé cette demande à cet hôtel pour cette date.';
         } else {
             $token = bin2hex(random_bytes(8)); // 16 caractères : lien court /r-…
-            $pdo->prepare('INSERT INTO demandes_dispo (hotel_id, date_souhaitee, email_voyageur, message, token_hash, ip_hash, created_at) VALUES (?,?,?,?,?,?,?)')
-                ->execute([$hotelId, $v['date'], $v['email'], $v['message'] !== '' ? $v['message'] : null, hash('sha256', $token), $ipHash, $maintenant->format('Y-m-d H:i:s')]);
+            $tokenVoyageur = bin2hex(random_bytes(8)); // lien court /v-… : page de réponse pour le voyageur
+            $pdo->prepare('INSERT INTO demandes_dispo (hotel_id, date_souhaitee, email_voyageur, message, token_hash, token_voyageur, ip_hash, created_at) VALUES (?,?,?,?,?,?,?,?)')
+                ->execute([$hotelId, $v['date'], $v['email'], $v['message'] !== '' ? $v['message'] : null, hash('sha256', $token), $tokenVoyageur, $ipHash, $maintenant->format('Y-m-d H:i:s')]);
 
             $lienReponse = lavacheBaseUrl() . '/r-' . $token;
             $dateFr = lavacheDateLongueFr($v['date']);

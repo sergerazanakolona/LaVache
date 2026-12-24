@@ -84,15 +84,24 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && !$dejaRepondu) {
             }
             // Réponse relayée au voyageur.
             $ref = 'Demande n° ' . (int) $d['id'];
+            $lienVoyageur = (preg_match('/^[0-9a-f]{16}$/', (string) ($d['token_voyageur'] ?? '')))
+                ? lavacheBaseUrl() . '/v-' . $d['token_voyageur'] : '';
             if ($action === 'oui') {
                 $contact = '';
                 if (trim((string) $d['hotel_tel']) !== '') { $contact .= "Téléphone : " . $d['hotel_tel'] . "\n"; }
-                if (trim((string) $d['hotel_url']) !== '') { $contact .= "Site : " . $d['hotel_url'] . "\n"; }
-                $corps = "Bonne nouvelle !\n\nL'hôtel « {$d['hotel_nom']} » ({$d['code_postal']} {$d['ville']}) vous propose une chambre {$v['type']} "
-                    . "à " . number_format($prix, 0, ',', ' ') . " € pour la nuit du {$dateFr}.\n"
-                    . ($v['note'] !== '' ? "\nMessage de l'hôtel : " . $v['note'] . "\n" : '')
-                    . "\nPour réserver, contactez directement l'hôtel en indiquant « LaVache - {$ref} » :\n{$contact}\n"
-                    . "L'offre dépend de la disponibilité au moment de votre appel.\n\nLaVache - https://lavache.app\n";
+                if ($lienVoyageur !== '') {
+                    $corps = "Bonjour,\n\nBonne nouvelle : l'hôtel « {$d['hotel_nom']} » ({$d['code_postal']} {$d['ville']}) "
+                        . "a une chambre pour la nuit du {$dateFr}, à " . number_format($prix, 0, ',', ' ') . " €.\n\n"
+                        . "Voir l'offre et réserver :\n{$lienVoyageur}\n\n"
+                        . "Référence à donner à l'hôtel : LaVache - {$ref}\n\nLaVache";
+                } else {
+                    if (trim((string) $d['hotel_url']) !== '') { $contact .= "Site : " . $d['hotel_url'] . "\n"; }
+                    $corps = "Bonne nouvelle !\n\nL'hôtel « {$d['hotel_nom']} » ({$d['code_postal']} {$d['ville']}) vous propose une chambre {$v['type']} "
+                        . "à " . number_format($prix, 0, ',', ' ') . " € pour la nuit du {$dateFr}.\n"
+                        . ($v['note'] !== '' ? "\nMessage de l'hôtel : " . $v['note'] . "\n" : '')
+                        . "\nPour réserver, contactez directement l'hôtel en indiquant « LaVache - {$ref} » :\n{$contact}\n"
+                        . "L'offre dépend de la disponibilité au moment de votre appel.\n\nLaVache";
+                }
                 lavacheEnvoyerMail((string) $d['email_voyageur'], 'Une chambre pour le ' . $dateFr . ' - LaVache', $corps);
             } else {
                 $corps = "Bonjour,\n\nL'hôtel « {$d['hotel_nom']} » n'a pas de chambre à vous proposer pour la nuit du {$dateFr}.\n\n"
