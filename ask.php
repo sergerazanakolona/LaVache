@@ -121,69 +121,155 @@ if ($hotel && !$injoignable && !$opposition && $_SERVER['REQUEST_METHOD'] === 'P
   <title>Demander une chambre - LaVache</title>
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
   <style>
-    body { background:#f0f2f5; }
-    .carte { max-width:520px; margin:0 auto; background:#fff; border:1px solid #e2e8f0; border-radius:.9rem; box-shadow:0 3px 12px rgba(15,23,42,.05); }
+    :root { --encre:#1f2937; --vert:#198754; --rouge:#dc3545; }
+    html, body { min-height:100%; }
+    body {
+      margin:0; color:var(--encre);
+      font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+      background-color:#eef0f3;
+      background-image:
+        linear-gradient(180deg, rgba(255,255,255,.55), rgba(238,240,243,.85)),
+        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120' viewBox='0 0 120 120'%3E%3Cg fill='none' stroke='%239aa5b4' stroke-width='1' stroke-linecap='round' opacity='.55'%3E%3Cpath d='M30 18v14M23 25h14M25 20l10 10M35 20L25 30'/%3E%3Cpath d='M88 78v10M83 83h10'/%3E%3Cpath d='M92 22l2 5 5 2-5 2-2 5-2-5-5-2 5-2z'/%3E%3Cpath d='M28 88l1.5 4 4 1.5-4 1.5-1.5 4-1.5-4-4-1.5 4-1.5z'/%3E%3Ccircle cx='60' cy='58' r='2'/%3E%3Ccircle cx='8' cy='60' r='1.5'/%3E%3Ccircle cx='112' cy='50' r='1.5'/%3E%3C/g%3E%3C/svg%3E");
+      background-attachment: fixed;
+    }
+    .serif { font-family: "Cormorant Garamond", "Playfair Display", Georgia, "Times New Roman", serif; }
+    .barre-haut { max-width:540px; margin:0 auto; display:flex; align-items:center; justify-content:space-between; }
+    .marque { display:flex; align-items:center; gap:.5rem; font-size:1.15rem; color:inherit; text-decoration:none; }
+    .lang { display:inline-flex; border:1px solid #cfd6de; background:rgba(255,255,255,.7); border-radius:.35rem; overflow:hidden; }
+    .lang button { border:0; background:transparent; padding:.3rem .8rem; font-size:.8rem; letter-spacing:.12em; color:#6b7280; }
+    .lang button.on { background:#e5e9ee; color:#111827; font-weight:700; }
+    .carte {
+      max-width:540px; margin:0 auto;
+      background:rgba(255,255,255,.88);
+      -webkit-backdrop-filter:blur(3px); backdrop-filter:blur(3px);
+      border:1px solid #e2e8f0; border-radius:.9rem;
+      box-shadow:0 6px 24px rgba(15,23,42,.10);
+    }
+    .accueil { text-align:center; padding:1.6rem 1.2rem 1.1rem; }
+    .accueil .titre { font-style:italic; font-size:2.1rem; line-height:1.1; margin:0 0 .5rem; }
+    .accueil .hotel-nom { font-size:1.25rem; letter-spacing:.14em; text-transform:uppercase; margin:0; }
+    .accueil .etoiles { color:#d9822b; letter-spacing:.1em; font-size:1rem; margin-top:.15rem; }
+    .accueil .hotel-adr { font-size:.78rem; letter-spacing:.16em; text-transform:uppercase; color:#6b7280; margin:.4rem 0 0; }
+    .filet { width:64px; height:2px; background:var(--encre); margin:.9rem auto; border:0; opacity:1; }
+    .accueil .texte { font-size:1.12rem; line-height:1.55; color:#374151; margin:0 auto; max-width:28rem; }
+    .corps { padding:0 1.2rem 1.3rem; }
     .form-label { font-size:.78rem; font-weight:500; color:#374151; margin-bottom:.2rem; }
+    .form-control { border-radius:.6rem; background-color:rgba(255,255,255,.9); }
+    .note { font-size:.74rem; color:#6b7280; }
+    .btn-envoyer { background:var(--vert); border-color:var(--vert); color:#fff; border-radius:.6rem; font-weight:600; letter-spacing:.02em; }
+    .btn-envoyer:hover, .btn-envoyer:focus { background:#157347; border-color:#146c43; color:#fff; }
     .piege { position:absolute; left:-9999px; height:0; overflow:hidden; }
+    .pied { max-width:540px; margin:.8rem auto 0; text-align:center; font-size:.72rem; color:#6b7280; }
+    @media (max-width:576px) {
+      .accueil .titre { font-size:1.8rem; }
+      .accueil .hotel-nom { font-size:1.05rem; letter-spacing:.1em; }
+      .accueil .texte { font-size:1.02rem; }
+    }
   </style>
   <?php include __DIR__ . '/pwa-head.php'; ?>
 </head>
 <body>
 <div class="container py-3">
-  <div class="d-flex align-items-center justify-content-center gap-2 mb-3">
-    <img src="vache.png" alt="LaVache" width="44" height="44">
-    <span class="fs-5">LaVache</span>
+  <div class="barre-haut mb-3">
+    <a class="marque" href="index.php"><img src="vache.png" alt="LaVache" width="44" height="44"><span>LaVache</span></a>
+    <div class="lang" role="group" aria-label="Langue / Language">
+      <button type="button" id="langFr" class="on">FR</button>
+      <button type="button" id="langEn">EN</button>
+    </div>
   </div>
-  <div class="carte p-3 p-sm-4">
+
+  <div class="carte">
   <?php if (!$hotel): ?>
-    <h1 class="h5">Hôtel introuvable</h1>
-    <p class="text-muted small mb-0">Ce lien n'est pas valide. <a href="index.php">Retour aux offres</a></p>
+    <div class="accueil">
+      <h1 class="serif titre" data-fr="Hôtel introuvable" data-en="Hotel not found">Hôtel introuvable</h1>
+      <hr class="filet">
+      <p class="texte serif"><span data-fr="Ce lien n'est pas valide." data-en="This link is not valid.">Ce lien n'est pas valide.</span> <a href="index.php" data-fr="Retour aux offres" data-en="Back to offers">Retour aux offres</a></p>
+    </div>
   <?php elseif ($fait): ?>
-    <div class="text-center py-3">
+    <div class="accueil">
       <div class="fs-1">📨</div>
-      <h1 class="h5">Demande envoyée</h1>
-      <p class="mb-2">Nous avons transmis votre demande à <strong><?= $h($hotel['nom']) ?></strong>.</p>
-      <p class="text-muted small mb-3">Si l'hôtel a une chambre, il vous répond à l'adresse que vous avez indiquée. Pensez à regarder vos courriers indésirables.</p>
+      <h1 class="serif titre" data-fr="Demande envoyée" data-en="Request sent">Demande envoyée</h1>
+      <p class="hotel-nom serif"><?= $h($hotel['nom']) ?></p>
+      <hr class="filet">
+      <p class="texte serif" data-fr="Nous avons transmis votre demande à l'hôtel. S'il a une chambre, il vous répond à l'adresse que vous avez indiquée. Pensez à regarder vos courriers indésirables." data-en="We have passed your request to the hotel. If it has a room, it will reply to the address you gave. Please check your spam folder.">Nous avons transmis votre demande à l'hôtel. S'il a une chambre, il vous répond à l'adresse que vous avez indiquée. Pensez à regarder vos courriers indésirables.</p>
+    </div>
+    <div class="corps text-center">
       <?php if ($lienDev !== ''): ?>
         <div class="alert alert-warning small text-start">Test local : aucun email n'est envoyé. Lien de réponse de l'hôtel :<br><a href="<?= $h($lienDev) ?>"><?= $h($lienDev) ?></a></div>
       <?php endif; ?>
-      <a class="btn btn-sm btn-outline-secondary" href="index.php">Voir les offres du jour</a>
+      <a class="btn btn-sm btn-outline-secondary" href="index.php" data-fr="Voir les offres du jour" data-en="See today's offers">Voir les offres du jour</a>
     </div>
   <?php elseif ($opposition): ?>
-    <h1 class="h5"><?= $h($hotel['nom']) ?></h1>
-    <p class="text-muted small mb-0">Cet hôtel ne reçoit pas de demandes par LaVache.</p>
+    <div class="accueil">
+      <h1 class="serif hotel-nom"><?= $h($hotel['nom']) ?></h1>
+      <hr class="filet">
+      <p class="texte serif" data-fr="Cet hôtel ne reçoit pas de demandes par LaVache." data-en="This hotel does not receive requests through LaVache.">Cet hôtel ne reçoit pas de demandes par LaVache.</p>
+    </div>
   <?php elseif ($injoignable): ?>
-    <h1 class="h5"><?= $h($hotel['nom']) ?></h1>
-    <p class="text-muted small mb-2">Nous n'avons pas d'adresse email pour cet hôtel.</p>
-    <?php if (trim((string) $hotel['telephone']) !== ''): ?>
-      <a class="btn btn-sm btn-primary" href="tel:<?= $h(preg_replace('/[^0-9+]/', '', $hotel['telephone'])) ?>">Appeler l'hôtel</a>
-    <?php endif; ?>
+    <div class="accueil">
+      <h1 class="serif hotel-nom"><?= $h($hotel['nom']) ?></h1>
+      <hr class="filet">
+      <p class="texte serif mb-3" data-fr="Nous n'avons pas d'adresse email pour cet hôtel." data-en="We have no email address for this hotel.">Nous n'avons pas d'adresse email pour cet hôtel.</p>
+      <?php if (trim((string) $hotel['telephone']) !== ''): ?>
+        <a class="btn btn-envoyer btn-sm px-3" href="tel:<?= $h(preg_replace('/[^0-9+]/', '', $hotel['telephone'])) ?>" data-fr="Appeler l'hôtel" data-en="Call the hotel">Appeler l'hôtel</a>
+      <?php endif; ?>
+    </div>
   <?php else: ?>
-    <h1 class="h5 mb-1">Avez-vous une chambre ?</h1>
-    <p class="mb-1"><strong><?= $h($hotel['nom']) ?></strong><?= (int) $hotel['etoiles'] > 0 ? ' <span class="text-warning">' . str_repeat('★', (int) $hotel['etoiles']) . '</span>' : '' ?></p>
-    <p class="text-muted small mb-3"><?= $h(trim($hotel['code_postal'] . ' ' . $hotel['ville'])) ?> · Choisissez une date : l'hôtel vous répond s'il peut vous proposer une chambre et à quel tarif.</p>
+    <div class="accueil">
+      <h1 class="serif titre" data-fr="Avez-vous une chambre ?" data-en="Do you have a room?">Avez-vous une chambre ?</h1>
+      <p class="hotel-nom serif"><?= $h($hotel['nom']) ?></p>
+      <?php if ((int) $hotel['etoiles'] > 0): ?><div class="etoiles"><?= str_repeat('★', (int) $hotel['etoiles']) ?></div><?php endif; ?>
+      <?php $adr = trim($hotel['code_postal'] . ' ' . $hotel['ville']); if ($adr !== ''): ?><p class="hotel-adr"><?= $h($adr) ?></p><?php endif; ?>
+      <hr class="filet">
+      <p class="texte serif" data-fr="Choisissez une date : l'hôtel vous répond s'il peut vous proposer une chambre et à quel tarif." data-en="Pick a date: the hotel will reply if it can offer you a room, and at what rate.">Choisissez une date : l'hôtel vous répond s'il peut vous proposer une chambre et à quel tarif.</p>
+    </div>
+    <div class="corps">
     <?php if ($error): ?><div class="alert alert-danger py-2 small"><?= $h($error) ?></div><?php endif; ?>
     <form method="POST" autocomplete="off">
       <input type="hidden" name="csrf_token" value="<?= $h($_SESSION['csrf_token']) ?>">
       <input type="hidden" name="h" value="<?= (int) $hotelId ?>">
       <div class="piege" aria-hidden="true"><label>Site <input type="text" name="site" tabindex="-1" autocomplete="off"></label></div>
       <div class="mb-2">
-        <label class="form-label" for="date">Date de la nuit *</label>
+        <label class="form-label" for="date" data-fr="Date de la nuit *" data-en="Night of *">Date de la nuit *</label>
         <input type="date" id="date" name="date" class="form-control" value="<?= $h($v['date']) ?>" min="<?= $h($today) ?>" max="<?= $h($max) ?>" required>
       </div>
       <div class="mb-2">
-        <label class="form-label" for="email">Votre email (pour recevoir la réponse) *</label>
+        <label class="form-label" for="email" data-fr="Votre email (pour recevoir la réponse) *" data-en="Your email (to receive the reply) *">Votre email (pour recevoir la réponse) *</label>
         <input type="email" id="email" name="email" class="form-control" value="<?= $h($v['email']) ?>" required maxlength="190" autocomplete="email">
       </div>
       <div class="mb-3">
-        <label class="form-label" for="message">Message (facultatif)</label>
-        <textarea id="message" name="message" class="form-control" rows="2" maxlength="300" placeholder="Ex. 2 adultes, 1 enfant"><?= $h($v['message']) ?></textarea>
+        <label class="form-label" for="message" data-fr="Message (facultatif)" data-en="Message (optional)">Message (facultatif)</label>
+        <textarea id="message" name="message" class="form-control" rows="2" maxlength="300" data-fr-ph="Ex. 2 adultes, 1 enfant" data-en-ph="E.g. 2 adults, 1 child" placeholder="Ex. 2 adultes, 1 enfant"><?= $h($v['message']) ?></textarea>
       </div>
-      <button class="btn btn-danger w-100" type="submit">Envoyer ma demande</button>
-      <p class="text-muted mt-2 mb-0" style="font-size:.72rem">Votre email n'est transmis qu'à LaVache, qui vous relaie la réponse de l'hôtel. Il n'est utilisé que pour cette demande.</p>
+      <button class="btn btn-envoyer w-100" type="submit" data-fr="Envoyer ma demande" data-en="Send my request">Envoyer ma demande</button>
+      <p class="note mt-2 mb-0" data-fr="Votre email n'est transmis qu'à LaVache, qui vous relaie la réponse de l'hôtel. Il n'est utilisé que pour cette demande." data-en="Your email is only passed to LaVache, which relays the hotel's reply. It is used only for this request.">Votre email n'est transmis qu'à LaVache, qui vous relaie la réponse de l'hôtel. Il n'est utilisé que pour cette demande.</p>
     </form>
+    </div>
   <?php endif; ?>
   </div>
+  <div class="pied">lavache.app</div>
 </div>
+<script>
+(function () {
+  function appliquer(lang) {
+    document.documentElement.lang = lang;
+    document.querySelectorAll('[data-fr]').forEach(function (el) {
+      var t = el.getAttribute('data-' + lang);
+      if (t !== null) { el.textContent = t; }
+    });
+    document.querySelectorAll('[data-fr-ph]').forEach(function (el) {
+      el.setAttribute('placeholder', el.getAttribute('data-' + lang + '-ph') || '');
+    });
+    document.getElementById('langFr').classList.toggle('on', lang === 'fr');
+    document.getElementById('langEn').classList.toggle('on', lang === 'en');
+    try { localStorage.setItem('lavacheLangAsk', lang); } catch (e) {}
+  }
+  document.getElementById('langFr').addEventListener('click', function () { appliquer('fr'); });
+  document.getElementById('langEn').addEventListener('click', function () { appliquer('en'); });
+  var l = 'fr';
+  try { l = localStorage.getItem('lavacheLangAsk') || ((navigator.language || 'fr').slice(0, 2) === 'fr' ? 'fr' : 'en'); } catch (e) {}
+  if (l !== 'fr') { appliquer('en'); }
+})();
+</script>
 </body>
 </html>
