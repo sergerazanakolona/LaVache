@@ -9,3 +9,5 @@ RewriteRule ^h-([0-9]+)/?$ plus-hotels-rooms.php?hotel=$1 [L,QSA]
 RewriteRule ^p-([0-9a-f]{16})$ hotel-offre.php?t=$1 [L,QSA]
 RewriteRule ^r-([0-9a-f]{16})$ ask-reponse.php?t=$1 [L,QSA]
 RewriteRule ^ask-([0-9]+)/?$ ask.php?h=$1 [L,QSA]
+# À AJOUTER dans .htaccess (juste après la ligne RewriteRule ^r-... ) puis enregistrer :
+RewriteRule ^v-([0-9a-f]{16})$ ask-offre.php?t=$1 [L,QSA]
