@@ -59,6 +59,7 @@ $v = [
     'code_postal' => $hotel['code_postal'], 'ville' => $hotel['ville'], 'telephone' => $hotel['telephone'],
     'email' => $hotel['email'], 'url' => $hotel['url'], 'type_chambre' => '', 'prix' => '',
 ];
+$infosOk = false;
 
 if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     foreach (['nom', 'adresse', 'code_postal', 'ville', 'telephone', 'email', 'url', 'type_chambre'] as $k) {
@@ -66,11 +67,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
     }
     $v['etoiles'] = max(1, min(5, (int) ($_POST['etoiles'] ?? 3)));
     $v['prix'] = trim((string) ($_POST['prix'] ?? ''));
+    $infosOk = (($_POST['infos_ok'] ?? '') === '1');
     $prix = (float) str_replace(',', '.', $v['prix']);
     $url = $v['url'];
 
     if (!hash_equals($_SESSION['csrf_token'], (string) ($_POST['csrf_token'] ?? ''))) {
         $error = 'Jeton de sécurité invalide. Rechargez la page.';
+    } elseif (($_POST['infos_ok'] ?? '') !== '1') {
+        $error = 'Veuillez cocher « Valider les informations de votre hôtel ».';
     } elseif ($v['nom'] === '' || $v['adresse'] === '') {
         $error = "Le nom et l'adresse de l'hôtel sont obligatoires.";
     } elseif ($v['email'] !== '' && !filter_var($v['email'], FILTER_VALIDATE_EMAIL)) {
@@ -164,10 +168,19 @@ $dateLongue = (int) $dSyl->format('j') . ' ' . $moisFr[(int) $dSyl->format('n')]
     .corps { padding:0 1.2rem 1.3rem; }
     .form-label { font-size:.78rem; font-weight:500; color:#374151; margin-bottom:.2rem; }
     .form-control, .form-select { border-radius:.6rem; background-color:rgba(255,255,255,.9); }
-    .titre-section { font-size:.78rem; font-weight:600; text-transform:uppercase; letter-spacing:.06em; color:#0d6efd; margin-bottom:.5rem; }
+    .titre-section { font-family:Verdana, Geneva, sans-serif; font-size:14px; font-weight:400; line-height:1.2; text-transform:lowercase; letter-spacing:0; color:#0d6efd; margin:0; }
+    .titre-ligne { display:flex; flex-wrap:wrap; align-items:center; gap:.4rem .7rem; margin-bottom:.7rem; }
     .bloc-offre { border:1px solid var(--rouge); border-radius:.75rem; padding:.9rem 1rem; background:transparent; }
     .bloc-offre .titre-section { color:var(--rouge); }
     .note { font-size:.74rem; color:#6b7280; }
+    .valider-pointille { position:relative; display:inline-flex; align-items:center; gap:.3rem; background:#f8f9fa; border:1px dashed #ced4da; border-radius:.4rem; padding:.2rem .6rem; color:#146c43; font-family:Verdana, Geneva, sans-serif; font-size:14px; line-height:1.2; cursor:pointer; user-select:none; margin:0; }
+    .valider-pointille input { position:absolute; opacity:0; width:1px; height:1px; left:50%; bottom:0; }
+    .valider-pointille .ok { display:none; }
+    .valider-pointille .a-faire i { color:#146c43; }
+    .valider-pointille:hover, .valider-pointille:focus-within { border-color:#146c43; }
+    .valider-pointille:has(input:checked) { background:#e8f5ee; border:1px solid #146c43; }
+    .valider-pointille:has(input:checked) .ok { display:inline; }
+    .valider-pointille:has(input:checked) .a-faire { display:none; }
     .publier-pointille { display:inline-flex; align-items:center; gap:.3rem; background:#f8f9fa; border:1px dashed #ced4da; border-radius:.4rem; padding:.2rem .6rem; color:#146c43; font-family:Verdana, Geneva, sans-serif; font-size:14px; line-height:1.2; cursor:pointer; }
     .publier-pointille:hover, .publier-pointille:focus { border-color:#146c43; background:#f8f9fa; color:#146c43; outline:none; }
     .publier-pointille i { font-size:1em; }
@@ -233,7 +246,10 @@ $dateLongue = (int) $dSyl->format('j') . ' ' . $moisFr[(int) $dSyl->format('n')]
       <input type="hidden" name="csrf_token" value="<?= $h($_SESSION['csrf_token']) ?>">
       <input type="hidden" name="t" value="<?= $h($token) ?>">
 
-      <div class="titre-section" data-fr="Votre hôtel" data-en="Your hotel">Votre hôtel</div>
+      <div class="bloc-offre">
+      <div class="titre-ligne">
+        <div class="titre-section" data-fr="Informations sur votre hôtel" data-en="Information about your hotel">Informations sur votre hôtel</div>
+      </div>
       <div class="row g-2">
         <div class="col-sm-8">
           <label class="form-label" data-fr="Nom de l'hôtel *" data-en="Hotel name *">Nom de l'hôtel *</label>
@@ -272,9 +288,19 @@ $dateLongue = (int) $dSyl->format('j') . ' ' . $moisFr[(int) $dSyl->format('n')]
           <input type="url" name="url" class="form-control" value="<?= $h($v['url']) ?>" placeholder="https://www.votrehotel.fr" maxlength="255">
         </div>
       </div>
+      <div class="text-center mt-3">
+        <label class="valider-pointille">
+          <input type="checkbox" name="infos_ok" value="1" required<?= $infosOk ? ' checked' : '' ?>>
+          <span class="a-faire"><span data-fr="Valider les informations" data-en="Confirm the information">Valider les informations</span> <i class="bi bi-check-lg"></i></span>
+          <span class="ok"><span data-fr="Informations validées" data-en="Information confirmed">Informations validées</span> <i class="bi bi-check-lg"></i></span>
+        </label>
+      </div>
+      </div>
 
       <div class="bloc-offre mt-3">
-        <div class="titre-section"><span data-fr="Votre offre · nuit du" data-en="Your offer · night of">Votre offre · nuit du</span> <span class="dl"><?= $h($dateLongue) ?></span></div>
+        <div class="titre-ligne">
+          <div class="titre-section"><span data-fr="Votre offre · nuit du" data-en="Your offer · night of">Votre offre · nuit du</span> <span class="dl"><?= $h($dateLongue) ?></span></div>
+        </div>
         <div class="row g-2">
           <div class="col-7">
             <label class="form-label" data-fr="Type de chambre *" data-en="Room type *">Type de chambre *</label>
