@@ -119,6 +119,7 @@ $dateLongue = (int) $dSyl->format('j') . ' ' . $moisFr[(int) $dSyl->format('n')]
   <meta name="robots" content="noindex, nofollow">
   <title>Votre offre Saint-Sylvestre - LaVache</title>
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
   <style>
     :root { --or:#b08d4a; --encre:#1f2937; --vert:#198754; --rouge:#dc3545; }
     html, body { min-height:100%; }
@@ -137,7 +138,11 @@ $dateLongue = (int) $dSyl->format('j') . ' ' . $moisFr[(int) $dSyl->format('n')]
     .serif { font-family: "Cormorant Garamond", "Playfair Display", Georgia, "Times New Roman", serif; }
 
     .barre-haut { display:flex; align-items:center; justify-content:space-between; padding:.8rem 1.1rem .1rem; }
-    .marque { display:flex; align-items:center; gap:.5rem; font-size:1.15rem; }
+    .marque { display:flex; align-items:center; gap:.65rem; min-width:0; }
+    .marque img { border-radius:.65rem; background:#f8fafc; border:1px solid #e2e8f0; padding:3px; object-fit:contain; flex-shrink:0; }
+    .nav-live-info { display:flex; flex-direction:column; justify-content:center; align-items:flex-start; line-height:1.2; padding-left:.8rem; border-left:1px solid #e5e7eb; min-width:0; }
+    .nav-live-sub { font-size:1.04rem; font-weight:400; color:#dc3545; font-variant:small-caps; letter-spacing:.03em; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; max-width:100%; }
+    .nav-live-date { font-size:.85rem; font-weight:400; color:#6b7280; font-variant-numeric:tabular-nums; margin-top:.12rem; white-space:nowrap; }
     .lang { display:inline-flex; border:1px solid #cfd6de; background:rgba(255,255,255,.7); border-radius:.35rem; overflow:hidden; }
     .lang button { border:0; background:transparent; padding:.3rem .8rem; font-size:.8rem; letter-spacing:.12em; color:#6b7280; }
     .lang button.on { background:#e5e9ee; color:#111827; font-weight:700; }
@@ -160,9 +165,12 @@ $dateLongue = (int) $dSyl->format('j') . ' ' . $moisFr[(int) $dSyl->format('n')]
     .form-label { font-size:.78rem; font-weight:500; color:#374151; margin-bottom:.2rem; }
     .form-control, .form-select { border-radius:.6rem; background-color:rgba(255,255,255,.9); }
     .titre-section { font-size:.78rem; font-weight:600; text-transform:uppercase; letter-spacing:.06em; color:#0d6efd; margin-bottom:.5rem; }
-    .bloc-offre { border:2px solid var(--rouge); border-radius:.75rem; padding:.9rem 1rem; background:#fff7f7; }
+    .bloc-offre { border:1px solid var(--rouge); border-radius:.75rem; padding:.9rem 1rem; background:transparent; }
     .bloc-offre .titre-section { color:var(--rouge); }
     .note { font-size:.74rem; color:#6b7280; }
+    .publier-pointille { display:inline-flex; align-items:center; gap:.3rem; background:#f8f9fa; border:1px dashed #ced4da; border-radius:.4rem; padding:.2rem .6rem; color:#146c43; font-family:Verdana, Geneva, sans-serif; font-size:14px; line-height:1.2; cursor:pointer; }
+    .publier-pointille:hover, .publier-pointille:focus { border-color:#146c43; background:#f8f9fa; color:#146c43; outline:none; }
+    .publier-pointille i { font-size:1em; }
     .btn-publier { background:var(--vert); border-color:var(--vert); color:#fff; border-radius:.6rem; font-weight:600; letter-spacing:.02em; }
     .btn-publier:hover, .btn-publier:focus { background:#157347; border-color:#146c43; color:#fff; }
     .pied { max-width:700px; margin:.8rem auto 0; text-align:center; font-size:.72rem; color:#cbd5e1; }
@@ -180,7 +188,10 @@ $dateLongue = (int) $dSyl->format('j') . ' ' . $moisFr[(int) $dSyl->format('n')]
   <div class="barre-haut">
       <div class="marque">
         <img src="vache.png" alt="LaVache" width="44" height="44">
-        <span>LaVache</span>
+        <div class="nav-live-info">
+          <span class="nav-live-sub" data-fr="Offre Saint-Sylvestre" data-en="New Year's Eve offer">Offre Saint-Sylvestre</span>
+          <span class="nav-live-date" id="navDateLine">&nbsp;</span>
+        </div>
       </div>
       <div class="lang" role="group" aria-label="Langue / Language">
         <button type="button" id="langFr" class="on">FR</button>
@@ -280,10 +291,11 @@ $dateLongue = (int) $dSyl->format('j') . ' ' . $moisFr[(int) $dSyl->format('n')]
           </div>
         </div>
         <div class="note mt-2" data-fr="Tarif minimum <?= (int) LAVACHE_PRIX_MIN ?> €. Une offre = une nuit. En la renvoyant, vous remplacez votre offre précédente pour cette date." data-en="Minimum rate €<?= (int) LAVACHE_PRIX_MIN ?>. One offer = one night. Sending it again replaces your previous offer for this date.">Tarif minimum <?= (int) LAVACHE_PRIX_MIN ?> €. Une offre = une nuit. En la renvoyant, vous remplacez votre offre précédente pour cette date.</div>
+        <div class="text-center mt-3">
+          <button type="submit" class="publier-pointille"><span data-fr="Publier mon offre" data-en="Publish my offer">Publier mon offre</span> <i class="bi bi-play-fill"></i></button>
+        </div>
       </div>
 
-      <button type="submit" class="btn btn-publier w-100 mt-3" data-fr="Publier mon offre" data-en="Publish my offer">Publier mon offre</button>
-      <p class="note text-center mt-2 mb-0" data-fr="LaVache ne facture 21 € que si la nuit est vendue." data-en="LaVache only charges €21 if the night is sold.">LaVache ne facture 21 € que si la nuit est vendue.</p>
     </form>
     </div>
   <?php endif; ?>
@@ -318,6 +330,17 @@ $dateLongue = (int) $dSyl->format('j') . ' ' . $moisFr[(int) $dSyl->format('n')]
   try { l = localStorage.getItem('lavacheLangHotelier') || ((navigator.language || 'fr').slice(0, 2) === 'fr' ? 'fr' : 'en'); } catch (e) {}
   if (l !== 'fr') { appliquer('en'); }
 
+
+  function horloge() {
+    var loc = (document.documentElement.lang === 'en') ? 'en-GB' : 'fr-FR';
+    var now = new Date();
+    var d = now.toLocaleDateString(loc, { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Europe/Paris' });
+    var t = now.toLocaleTimeString(loc, { hour12: false, timeZone: 'Europe/Paris' });
+    var el = document.getElementById('navDateLine');
+    if (el) { el.textContent = d.charAt(0).toUpperCase() + d.slice(1) + ' | ' + t; }
+  }
+  horloge();
+  setInterval(horloge, 1000);
   var cp = document.getElementById('copierOffre');
   if (cp) {
     cp.addEventListener('click', function () {
