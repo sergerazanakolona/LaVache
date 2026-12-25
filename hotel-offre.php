@@ -235,7 +235,7 @@ $dateLongue = (int) $dSyl->format('j') . ' ' . $moisFr[(int) $dSyl->format('n')]
       <p class="hotel-adr"><?= $h(trim($v['adresse'] . ($v['ville'] !== '' ? ' · ' . $v['ville'] : ''))) ?></p>
       <hr class="filet">
       <p class="texte serif">
-        <span data-fr="Publiez votre offre " data-en="Publish your offer ">Publiez votre offre </span><b data-fr="Saint-Sylvestre" data-en="New Year's Eve">Saint-Sylvestre</b><span data-fr=". Vérifiez les informations de votre hôtel (corrigez-les si besoin), puis saisissez votre offre. Elle est valable jusqu'à minuit le " data-en=". Check your hotel details (edit them if needed), then enter your offer. It is valid until midnight on ">. Vérifiez les informations de votre hôtel (corrigez-les si besoin), puis saisissez votre offre. Elle est valable jusqu'à minuit le </span><span class="dl"><?= $h($dateLongue) ?></span>.
+        <span data-fr="Publiez votre offre " data-en="Publish your offer ">Publiez votre offre </span><b data-fr="Saint-Sylvestre" data-en="New Year's Eve">Saint-Sylvestre</b><span data-fr=". Vérifiez les détails de votre hôtel (corrigez-les si besoin), puis saisissez votre offre. Elle est valable jusqu'à minuit le " data-en=". Check your hotel details (edit them if needed), then enter your offer. It is valid until midnight on ">. Vérifiez les détails de votre hôtel (corrigez-les si besoin), puis saisissez votre offre. Elle est valable jusqu'à minuit le </span><span class="dl"><?= $h($dateLongue) ?></span>.
       </p>
     </div>
 
