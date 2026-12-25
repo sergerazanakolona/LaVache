@@ -28,6 +28,51 @@ if (empty($_SESSION['csrf_token'])) {
 $flashMessage = null;
 $flashType = 'success';
 
+// Invitation Saint-Sylvestre : crée le lien personnel /p-… d'un hôtel (admin uniquement, réponse JSON)
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'creer_invitation') {
+    header('Content-Type: application/json; charset=UTF-8');
+    header('Cache-Control: no-store');
+    $sortie = static function (int $code, array $data): void {
+        http_response_code($code);
+        echo json_encode($data, JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES);
+        exit;
+    };
+    if (empty($isAdmin)) {
+        $sortie(403, ['ok' => false, 'message' => 'Réservé à l\'administrateur.']);
+    }
+    if (!hash_equals($_SESSION['csrf_token'], (string) ($_POST['csrf_token'] ?? ''))) {
+        $sortie(400, ['ok' => false, 'message' => 'Jeton de sécurité invalide. Rechargez la page.']);
+    }
+    $hotelIdInv = (int) ($_POST['hotel_id'] ?? 0);
+    $stInv = $pdo->prepare('SELECT id, nom, ville FROM hotels WHERE id = ? LIMIT 1');
+    $stInv->execute([$hotelIdInv]);
+    $hotelInv = $stInv->fetch();
+    if (!$hotelInv) {
+        $sortie(404, ['ok' => false, 'message' => 'Hôtel introuvable.']);
+    }
+    try {
+        $jetonInv = bin2hex(random_bytes(8)); // 16 caractères : lien court /p-…
+        $maintenantInv = new DateTime('now', new DateTimeZone('Europe/Paris'));
+        $expireInv = (clone $maintenantInv)->modify('+21 days');
+        $pdo->prepare('INSERT INTO hotel_invitations (hotel_id, token_hash, expire_le, created_at) VALUES (?, ?, ?, ?)')
+            ->execute([$hotelIdInv, hash('sha256', $jetonInv), $expireInv->format('Y-m-d H:i:s'), $maintenantInv->format('Y-m-d H:i:s')]);
+    } catch (Throwable $e) {
+        error_log('hotels.php creer_invitation : ' . $e->getMessage());
+        $sortie(500, ['ok' => false, 'message' => 'Impossible de créer le lien (table hotel_invitations absente ?).']);
+    }
+    $protoInv = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https' : 'http';
+    $hoteInv = $_SERVER['HTTP_HOST'] ?? 'lavache.app';
+    $dirInv = (strpos($hoteInv, 'lavache.app') !== false) ? '' : rtrim(str_replace('\\', '/', dirname($_SERVER['SCRIPT_NAME'] ?? '')), '/');
+    $lienInv = $protoInv . '://' . $hoteInv . $dirInv . '/p-' . $jetonInv;
+
+    $sortie(200, [
+        'ok' => true,
+        'hotel' => (string) $hotelInv['nom'],
+        'ville' => (string) $hotelInv['ville'],
+        'lien' => $lienInv,
+    ]);
+}
+
 $typesChambreAutorises = ['Simple', 'Double', 'Triple', 'Familliale', 'Suite'];
 
 // Détection dynamique des colonnes optionnelles sur `offres` et `hotels`
@@ -711,6 +756,18 @@ try {
       color: #991b1b;
     }
 
+    .btn-invite {
+      flex: 0 0 auto;
+      width: 30px; height: 30px;
+      display: inline-flex; align-items: center; justify-content: center;
+      border: 1px solid #d1d5db; border-radius: 0.45rem;
+      background: #ffffff; color: #b45309; padding: 0; line-height: 1;
+      margin-right: 0.35rem;
+    }
+    .btn-invite:hover, .btn-invite:focus { background: #fff7ed; border-color: #f59f00; color: #92400e; }
+    #modalInviter .lien-box { font-size: 0.82rem; }
+    #modalInviter .modal-hotel-nom { color: #dc3545; font-weight: 700; text-transform: lowercase; font-variant: small-caps; }
+
     @media (max-width: 576px) {
       .navbar.lavache-navbar {
         min-height: 58px;
@@ -848,6 +905,13 @@ try {
             <div class="hotel-line-2"><?= htmlspecialchars($addr, ENT_QUOTES, 'UTF-8') ?></div>
           </div>
 
+          <?php if (!empty($isAdmin)): ?>
+            <button type="button" class="btn-invite btn-open-inviter" title="Créer le lien d'invitation Saint-Sylvestre"
+                    aria-label="Inviter cet hôtel"
+                    data-hotel-id="<?= $hid ?>"
+                    data-hotel-nom="<?= htmlspecialchars($nom, ENT_QUOTES, 'UTF-8') ?>"><i class="bi bi-send"></i></button>
+          <?php endif; ?>
+
           <button
             type="button"
             class="btn btn-publier-offre btn-open-offre-modal"
@@ -942,6 +1006,37 @@ try {
       </form>
     </div>
   </div>
+
+  <?php if (!empty($isAdmin)): ?>
+  <!-- Modale d'invitation Saint-Sylvestre : lien personnel + message prêt à envoyer -->
+  <div class="modal fade" id="modalInviter" tabindex="-1" aria-labelledby="modalInviterLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content">
+        <div class="modal-header align-items-start">
+          <div>
+            <h5 class="modal-title mb-0" id="modalInviterLabel">Lien pour l'hôtel</h5>
+            <div class="modal-hotel-nom" id="invHotelNom"></div>
+            <div class="modal-hotel-address" id="invHotelVille"></div>
+          </div>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fermer"></button>
+        </div>
+        <div class="modal-body">
+          <div id="invErreur" class="alert alert-danger py-2 small d-none"></div>
+          <div id="invChargement" class="text-muted small">Création du lien…</div>
+          <div id="invContenu" class="d-none">
+            <label class="form-label small mb-1">Lien personnel (valable 21 jours)</label>
+            <div class="input-group input-group-sm mb-3">
+              <input type="text" class="form-control lien-box" id="invLien" readonly>
+              <button class="btn btn-success" type="button" id="invCopierLien"><i class="bi bi-clipboard"></i> Copier</button>
+            </div>
+            <a class="btn btn-sm btn-outline-secondary" id="invOuvrir" href="#" target="_blank" rel="noopener"><i class="bi bi-box-arrow-up-right"></i> Ouvrir la page</a>
+            <div class="form-text mt-2">Ne partagez ce lien qu'avec l'hôtel concerné. Chaque clic crée un nouveau lien.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+  <?php endif; ?>
 
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
   <script src="lavache-recherche.js"></script>
@@ -1167,6 +1262,62 @@ try {
     });
 
     refreshAdsLayout();
+
+    // ----- Invitation Saint-Sylvestre (admin) -----
+    (function () {
+      const modalEl = document.getElementById('modalInviter');
+      if (!modalEl) return;
+      const csrf = <?= json_encode($_SESSION['csrf_token']) ?>;
+      const $ = id => document.getElementById(id);
+      let etat = null;
+
+      function copier(texte, btn) {
+        const fin = () => { const t = btn.innerHTML; btn.textContent = 'Copié ✓'; setTimeout(() => { btn.innerHTML = t; }, 1800); };
+        if (navigator.clipboard && window.isSecureContext) { navigator.clipboard.writeText(texte).then(fin); return; }
+        const ta = document.createElement('textarea'); ta.value = texte; document.body.appendChild(ta); ta.select();
+        try { document.execCommand('copy'); } catch (e) {}
+        ta.remove(); fin();
+      }
+
+      document.querySelectorAll('.btn-open-inviter').forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          $('invHotelNom').textContent = btn.getAttribute('data-hotel-nom') || '';
+          $('invHotelVille').textContent = '';
+          $('invErreur').classList.add('d-none');
+          $('invContenu').classList.add('d-none');
+          $('invChargement').classList.remove('d-none');
+          etat = null;
+          bootstrap.Modal.getOrCreateInstance(modalEl).show();
+
+          const fd = new FormData();
+          fd.append('action', 'creer_invitation');
+          fd.append('csrf_token', csrf);
+          fd.append('hotel_id', btn.getAttribute('data-hotel-id') || '');
+          fetch('hotels.php', { method: 'POST', body: fd, credentials: 'same-origin' })
+            .then(r => r.json().catch(() => ({ ok: false, message: 'Réponse inattendue du serveur.' })))
+            .then(function (d) {
+              $('invChargement').classList.add('d-none');
+              if (!d.ok) {
+                $('invErreur').textContent = d.message || 'Erreur.';
+                $('invErreur').classList.remove('d-none');
+                return;
+              }
+              etat = d;
+              $('invHotelVille').textContent = d.ville || '';
+              $('invLien').value = d.lien;
+              $('invOuvrir').href = d.lien;
+              $('invContenu').classList.remove('d-none');
+            })
+            .catch(function () {
+              $('invChargement').classList.add('d-none');
+              $('invErreur').textContent = 'Connexion impossible. Réessayez.';
+              $('invErreur').classList.remove('d-none');
+            });
+        });
+      });
+
+      $('invCopierLien').addEventListener('click', function () { if (etat) copier(etat.lien, this); });
+    })();
   </script>
 </body>
 </html>
