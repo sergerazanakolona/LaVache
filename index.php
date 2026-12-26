@@ -8,7 +8,7 @@ if (!headers_sent()) {
 
 // Vache + son d'ouverture (vache.png plein écran + vache.mp3) : true = activés, false = désactivés.
 // Les fichiers vache.png et vache.mp3 et tout le code restent en place : il suffit de remettre true pour les réactiver.
-$splashActif = false;
+$splashActif = fasle;
 // =============================================
 // index.php
 // Splash vache.png + vache.mp3 (synchronisés)
@@ -887,6 +887,10 @@ $shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' :
         width: 1.25rem;
         height: 1.4rem;
       }
+      /* 3 pastilles + calendrier sur une seule ligne (police inchangée : seules les marges se resserrent) */
+      .filter-pills { gap: 0.3rem; }
+      .filter-pill { padding: 0.18rem 0.38rem; }
+      .nav-mini-calendar-link { padding: 0.1rem 0.35rem; }
       .filter-search {
         width: 82px;
         font-size: 0.74rem;
