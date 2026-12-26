@@ -228,11 +228,11 @@ $dateLongue = (int) $dSyl->format('j') . ' ' . $moisFr[(int) $dSyl->format('n')]
     </div>
   <?php else: ?>
     <div class="accueil">
-      <p class="hotel-nom serif"><?= $h($v['nom']) ?><?php if ((int) $v['etoiles'] > 0): ?> <span class="etoiles"><?= str_repeat('★', (int) $v['etoiles']) ?></span><?php endif; ?></p>
-      <p class="hotel-adr"><?= $h(trim($v['adresse'] . (trim($v['code_postal'] . ' ' . $v['ville']) !== '' ? ' · ' . trim($v['code_postal'] . ' ' . $v['ville']) : ''))) ?><span class="lang-inline"><span class="lang" role="group" aria-label="Langue / Language"><button type="button" id="langFr" class="on">FR</button><button type="button" id="langEn">EN</button></span></span></p>
+      <p class="hotel-nom serif"><?= $h($v['nom']) ?><?php if ((int) $v['etoiles'] > 0): ?> <span class="etoiles"><?= str_repeat('★', (int) $v['etoiles']) ?></span><?php endif; ?><span class="lang-inline"><span class="lang" role="group" aria-label="Langue / Language"><button type="button" id="langFr" class="on">FR</button><button type="button" id="langEn">EN</button></span></span></p>
+      <p class="hotel-adr"><?= $h(trim($v['adresse'] . (trim($v['code_postal'] . ' ' . $v['ville']) !== '' ? ' · ' . trim($v['code_postal'] . ' ' . $v['ville']) : ''))) ?></p>
       <hr class="filet">
       <p class="texte serif">
-        <span data-fr="Publiez votre offre " data-en="Publish your offer ">Publiez votre offre </span><span class="nav-live-sub" style="font-size:inherit;font-family:system-ui,-apple-system,&quot;Segoe UI&quot;,Roboto,sans-serif" data-fr="Saint-Sylvestre" data-en="New Year's Eve">Saint-Sylvestre</span><span data-fr=". Vérifiez les détails de votre hôtel (corrigez-les si besoin), puis saisissez votre offre. Elle est valable jusqu'à minuit le " data-en=". Check your hotel details (edit them if needed), then enter your offer. It is valid until midnight on ">. Vérifiez les détails de votre hôtel (corrigez-les si besoin), puis saisissez votre offre. Elle est valable jusqu'à minuit le </span><span class="dl"><?= $h($dateLongue) ?></span>.
+        <span data-fr="Publiez votre " data-en="Publish your ">Publiez votre </span><span class="nav-live-sub" style="font-size:inherit;font-family:system-ui,-apple-system,&quot;Segoe UI&quot;,Roboto,sans-serif" data-fr="offre Saint-Sylvestre" data-en="New Year's Eve offer">offre Saint-Sylvestre</span><span data-fr=". Vérifiez les détails de votre hôtel (corrigez-les si besoin), puis saisissez votre offre. Elle est valable jusqu'à minuit le " data-en=". Check your hotel details (edit them if needed), then enter your offer. It is valid until midnight on ">. Vérifiez les détails de votre hôtel (corrigez-les si besoin), puis saisissez votre offre. Elle est valable jusqu'à minuit le </span><span class="dl"><?= $h($dateLongue) ?></span>.
       </p>
     </div>
 
@@ -363,6 +363,18 @@ $dateLongue = (int) $dSyl->format('j') . ' ' . $moisFr[(int) $dSyl->format('n')]
     if (el) { el.textContent = d.charAt(0).toUpperCase() + d.slice(1) + ' | ' + t; }
   }
   horloge();
+
+  // FR/EN : après les étoiles si la place le permet, sinon après l'adresse (jamais de ligne en plus)
+  function placeLang() {
+    var box = document.querySelector('.lang-inline'), nom = document.querySelector('.accueil .hotel-nom'), adr = document.querySelector('.accueil .hotel-adr');
+    if (!box || !nom || !adr) return;
+    nom.appendChild(box);
+    var lh = parseFloat(getComputedStyle(nom).lineHeight) || 24;
+    if (nom.offsetHeight > lh * 1.6) { adr.appendChild(box); }
+  }
+  placeLang();
+  window.addEventListener('resize', placeLang);
+  window.addEventListener('load', placeLang);
   setInterval(horloge, 1000);
   var cp = document.getElementById('copierOffre');
   if (cp) {
