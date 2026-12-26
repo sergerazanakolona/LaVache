@@ -22,8 +22,8 @@ function lavacheAujourdhui(): string
 function lavacheDatesSpeciales(): array
 {
     $defs = [
-        '25-12' => [12, 25, 'Offre 25 décembre'],
         '31-12' => [12, 31, 'Offre 31 décembre'],
+        '14-02' => [2, 14, 'Offre 14 février (Saint-Valentin)'],
     ];
     $tz = new DateTimeZone('Europe/Paris');
     $today = new DateTime('today', $tz);

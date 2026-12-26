@@ -5,11 +5,15 @@ if (!headers_sent()) {
     header('Pragma: no-cache');
     header('Expires: 0');
 }
+
+// Vache + son d'ouverture (vache.png plein écran + vache.mp3) : true = activés, false = désactivés.
+// Les fichiers vache.png et vache.mp3 et tout le code restent en place : il suffit de remettre true pour les réactiver.
+$splashActif = false;
 // =============================================
 // index.php
 // Splash vache.png + vache.mp3 (synchronisés)
 // Recherche FULLTEXT : nom + adresse + ville + code_postal (+ type_chambre en LIKE)
-// Offres du jour (date_offre = aujourd'hui) ou d'une date spéciale (?d=25-12 / ?d=31-12)
+// Offres du jour (date_offre = aujourd'hui) ou d'une date spéciale (?d=14-02 / ?d=31-12)
 // Rythme dynamique : 5 hôtels visibles -> 1 pub
 // Redirection directe vers url_offre sans affichage dans la modale
 // =============================================
@@ -103,7 +107,7 @@ if ($goId > 0) {
     exit;
 }
 
-// ---------- Date des offres affichées : aujourd'hui, ou une date spéciale (?d=25-12) ----------
+// ---------- Date des offres affichées : aujourd'hui, ou une date spéciale (?d=14-02) ----------
 $datesSpeciales = lavacheDatesSpeciales();
 
 // Lien court /lavache-XXXXXXXX (réécrit par .htaccess en ?code=XXXXXXXX) : retrouve l'offre et sa date
@@ -951,7 +955,9 @@ $shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' :
 </head>
 <body class="<?= $offreOuvrir > 0 ? 'mode-offre' : '' ?>">
   <script>
-    // Changement de filtre de date (Today's / 25 déc / Saint Sylvestre) : pas de nouvelle animation vache + son
+    // Changement de filtre de date (Today's / Saint Valentin / Saint Sylvestre) : pas de nouvelle animation vache + son
+    <?php if (!$splashActif): ?>document.documentElement.classList.add('sans-splash'); // vache + son désactivés (voir $splashActif en haut du fichier)<?php endif; ?>
+
     try {
       if (sessionStorage.getItem('lavacheSansSplash') === '1') {
         sessionStorage.removeItem('lavacheSansSplash');
@@ -966,12 +972,14 @@ $shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' :
     } catch (e) {}
   </script>
 
+  <?php if ($splashActif): ?>
   <div id="splash">
     <img src="vache.png" alt="LaVache" class="splash-logo">
   </div>
   <audio id="vacheAudio" preload="auto">
     <source src="vache.mp3" type="audio/mpeg">
   </audio>
+  <?php endif; ?>
 
   <nav class="navbar lavache-navbar sticky-top" id="lavacheMainNavbar">
     <div class="container-fluid">
@@ -1022,7 +1030,7 @@ $shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' :
         <?php $actif = ($codeDate === $code); ?>
         <a class="filter-pill<?= $actif ? ' active' : '' ?>"
            href="<?= htmlspecialchars($pillQuery($actif ? '' : $code), ENT_QUOTES, 'UTF-8') ?>"
-           <?= $actif ? 'aria-pressed="true"' : 'aria-pressed="false"' ?>><?= htmlspecialchars(['25-12' => '25 déc', '31-12' => 'Saint Sylvestre'][$code] ?? $ds['label'], ENT_QUOTES, 'UTF-8') ?></a>
+           <?= $actif ? 'aria-pressed="true"' : 'aria-pressed="false"' ?>><?= htmlspecialchars(['31-12' => 'Saint Sylvestre', '14-02' => 'Saint Valentin'][$code] ?? $ds['label'], ENT_QUOTES, 'UTF-8') ?></a>
       <?php endforeach; ?>
       <a href="plus-hotels-rooms.php" class="nav-mini-calendar-link" onclick="this.classList.add('active')"
          title="Autres Dates et Hôtels" aria-label="Autres Dates et Hôtels">
@@ -1429,7 +1437,7 @@ $shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' :
         if (!ouvert) { e.preventDefault(); ouvrir(true); return; }
         try { sessionStorage.setItem('lavacheRechercheOuverte', '1'); } catch (err) {}
       });
-      // Un changement de filtre (Today's / 25 déc / Saint Sylvestre) recharge la page : la recherche reste déployée
+      // Un changement de filtre (Today's / Saint Valentin / Saint Sylvestre) recharge la page : la recherche reste déployée
       document.querySelectorAll('.filter-pill').forEach(function (a) {
         a.addEventListener('click', function () {
           try { sessionStorage.setItem('lavacheSansSplash', '1'); } catch (err) {}
