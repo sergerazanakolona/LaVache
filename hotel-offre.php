@@ -130,18 +130,15 @@ $dateLongue = (int) $dSyl->format('j') . ' ' . $moisFr[(int) $dSyl->format('n')]
     body {
       margin:0; color:var(--encre);
       font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
-      /* Fond « nuit de la Saint-Sylvestre » : bleu nuit, halos champagne, étincelles dorées (dessinés pour LaVache) */
-      background-color:#0e1a33;
+      background-color:#eef0f3;
       background-image:
-        radial-gradient(ellipse 70% 45% at 50% -5%, rgba(255,214,130,.38), rgba(255,214,130,0) 70%),
-        radial-gradient(ellipse 60% 40% at 100% 100%, rgba(220,53,69,.28), rgba(220,53,69,0) 70%),
-        radial-gradient(ellipse 60% 40% at 0% 100%, rgba(176,141,74,.30), rgba(176,141,74,0) 70%),
-        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='140' height='140' viewBox='0 0 140 140'%3E%3Cg fill='none' stroke='%23f3d58a' stroke-width='1.2' stroke-linecap='round'%3E%3Cpath opacity='.85' d='M30 16v18M21 25h18M24 19l12 12M36 19L24 31'/%3E%3Cpath opacity='.6' d='M104 92v12M98 98h12'/%3E%3Cpath opacity='.75' d='M112 22l2.5 6 6 2.5-6 2.5-2.5 6-2.5-6-6-2.5 6-2.5z'/%3E%3Cpath opacity='.6' d='M34 104l2 5 5 2-5 2-2 5-2-5-5-2 5-2z'/%3E%3C/g%3E%3Cg fill='%23ffffff'%3E%3Ccircle opacity='.7' cx='70' cy='64' r='1.8'/%3E%3Ccircle opacity='.5' cx='10' cy='70' r='1.4'/%3E%3Ccircle opacity='.55' cx='128' cy='60' r='1.4'/%3E%3Ccircle opacity='.4' cx='64' cy='126' r='1.2'/%3E%3Ccircle opacity='.45' cx='84' cy='12' r='1.2'/%3E%3C/g%3E%3C/svg%3E");
+        linear-gradient(180deg, rgba(255,255,255,.55), rgba(238,240,243,.85)),
+        url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='120' height='120' viewBox='0 0 120 120'%3E%3Cg fill='none' stroke='%239aa5b4' stroke-width='1' stroke-linecap='round' opacity='.55'%3E%3Cpath d='M30 18v14M23 25h14M25 20l10 10M35 20L25 30'/%3E%3Cpath d='M88 78v10M83 83h10'/%3E%3Cpath d='M92 22l2 5 5 2-5 2-2 5-2-5-5-2 5-2z'/%3E%3Cpath d='M28 88l1.5 4 4 1.5-4 1.5-1.5 4-1.5-4-4-1.5 4-1.5z'/%3E%3Ccircle cx='60' cy='58' r='2'/%3E%3Ccircle cx='8' cy='60' r='1.5'/%3E%3Ccircle cx='112' cy='50' r='1.5'/%3E%3C/g%3E%3C/svg%3E");
       background-attachment: fixed;
     }
     .serif { font-family: "Cormorant Garamond", "Playfair Display", Georgia, "Times New Roman", serif; }
 
-    .barre-haut { display:flex; align-items:center; justify-content:space-between; padding:.8rem 1.1rem .1rem; }
+    .barre-haut { max-width:700px; margin:0 auto .75rem; display:flex; align-items:center; justify-content:space-between; }
     .marque { display:flex; align-items:center; gap:.65rem; min-width:0; }
     .marque img { border-radius:.65rem; background:#f8fafc; border:1px solid #e2e8f0; padding:3px; object-fit:contain; flex-shrink:0; }
     .nav-live-info { display:flex; flex-direction:column; justify-content:center; align-items:flex-start; line-height:1.2; padding-left:.8rem; border-left:1px solid #e5e7eb; min-width:0; }
@@ -153,11 +150,13 @@ $dateLongue = (int) $dSyl->format('j') . ' ' . $moisFr[(int) $dSyl->format('n')]
 
     .carte {
       max-width:700px; margin:0 auto;
-      background:rgba(255,255,255,.97);
-      border:1px solid rgba(243,213,138,.7); border-top:3px solid #d4a94f; border-radius:.9rem;
-      box-shadow:0 12px 40px rgba(0,0,0,.45);
+      background:rgba(255,255,255,.88);
+      -webkit-backdrop-filter:blur(3px); backdrop-filter:blur(3px);
+      border:1px solid #e2e8f0; border-radius:.9rem;
+      box-shadow:0 6px 24px rgba(15,23,42,.10);
     }
-    .accueil { text-align:center; padding:.5rem 1.2rem 1.1rem; }
+    .accueil { text-align:center; padding:1.6rem 1.2rem 1.1rem; }
+    .accueil .etoiles { color:#d9822b; letter-spacing:.1em; font-size:1rem; margin-top:.15rem; }
     .accueil .bienvenue { font-style:italic; font-size:2.1rem; line-height:1.1; margin:0 0 .5rem; }
     .accueil .hotel-nom { font-size:1.25rem; letter-spacing:.14em; text-transform:uppercase; margin:0; }
     .accueil .hotel-adr { font-size:.78rem; letter-spacing:.16em; text-transform:uppercase; color:#6b7280; margin:.5rem 0 0; }
@@ -186,7 +185,7 @@ $dateLongue = (int) $dSyl->format('j') . ' ' . $moisFr[(int) $dSyl->format('n')]
     .publier-pointille i { font-size:1em; }
     .btn-publier { background:var(--vert); border-color:var(--vert); color:#fff; border-radius:.6rem; font-weight:600; letter-spacing:.02em; }
     .btn-publier:hover, .btn-publier:focus { background:#157347; border-color:#146c43; color:#fff; }
-    .pied { max-width:700px; margin:.8rem auto 0; text-align:center; font-size:.72rem; color:#cbd5e1; }
+    .pied { max-width:700px; margin:.8rem auto 0; text-align:center; font-size:.72rem; color:#6b7280; }
     @media (max-width:576px) {
       .accueil .bienvenue { font-size:1.8rem; }
       .accueil .hotel-nom { font-size:1.05rem; letter-spacing:.1em; }
@@ -197,12 +196,10 @@ $dateLongue = (int) $dSyl->format('j') . ' ' . $moisFr[(int) $dSyl->format('n')]
 </head>
 <body>
 <div class="container py-3">
-  <div class="carte">
   <div class="barre-haut">
       <div class="marque">
         <img src="vache.png" alt="LaVache" width="44" height="44">
         <div class="nav-live-info">
-          <span class="nav-live-sub" data-fr="Offre Saint-Sylvestre 2026" data-en="New Year's Eve offer 2026">Offre Saint-Sylvestre 2026</span>
           <span class="nav-live-date" id="navDateLine">&nbsp;</span>
         </div>
       </div>
@@ -211,6 +208,8 @@ $dateLongue = (int) $dSyl->format('j') . ' ' . $moisFr[(int) $dSyl->format('n')]
         <button type="button" id="langEn">EN</button>
       </div>
     </div>
+
+  <div class="carte">
   <?php if ($succes): ?>
     <div class="accueil">
       <div class="fs-1">✅</div>
@@ -230,12 +229,12 @@ $dateLongue = (int) $dSyl->format('j') . ' ' . $moisFr[(int) $dSyl->format('n')]
     </div>
   <?php else: ?>
     <div class="accueil">
-      <h1 class="serif bienvenue" data-fr="Bienvenue" data-en="Welcome">Bienvenue</h1>
       <p class="hotel-nom serif"><?= $h($v['nom']) ?></p>
+      <?php if ((int) $v['etoiles'] > 0): ?><div class="etoiles"><?= str_repeat('★', (int) $v['etoiles']) ?></div><?php endif; ?>
       <p class="hotel-adr"><?= $h(trim($v['adresse'] . (trim($v['code_postal'] . ' ' . $v['ville']) !== '' ? ' · ' . trim($v['code_postal'] . ' ' . $v['ville']) : ''))) ?></p>
       <hr class="filet">
       <p class="texte serif">
-        <span data-fr="Publiez votre offre " data-en="Publish your offer ">Publiez votre offre </span><b data-fr="Saint-Sylvestre" data-en="New Year's Eve">Saint-Sylvestre</b><span data-fr=". Vérifiez les détails de votre hôtel (corrigez-les si besoin), puis saisissez votre offre. Elle est valable jusqu'à minuit le " data-en=". Check your hotel details (edit them if needed), then enter your offer. It is valid until midnight on ">. Vérifiez les détails de votre hôtel (corrigez-les si besoin), puis saisissez votre offre. Elle est valable jusqu'à minuit le </span><span class="dl"><?= $h($dateLongue) ?></span>.
+        <span data-fr="Publiez votre offre " data-en="Publish your offer ">Publiez votre offre </span><span class="nav-live-sub" style="font-size:inherit;font-family:system-ui,-apple-system,&quot;Segoe UI&quot;,Roboto,sans-serif" data-fr="Saint-Sylvestre" data-en="New Year's Eve">Saint-Sylvestre</span><span data-fr=". Vérifiez les détails de votre hôtel (corrigez-les si besoin), puis saisissez votre offre. Elle est valable jusqu'à minuit le " data-en=". Check your hotel details (edit them if needed), then enter your offer. It is valid until midnight on ">. Vérifiez les détails de votre hôtel (corrigez-les si besoin), puis saisissez votre offre. Elle est valable jusqu'à minuit le </span><span class="dl"><?= $h($dateLongue) ?></span>.
       </p>
     </div>
 
@@ -326,6 +325,7 @@ $dateLongue = (int) $dSyl->format('j') . ' ' . $moisFr[(int) $dSyl->format('n')]
     </div>
   <?php endif; ?>
   </div>
+
   <div class="pied">lavache.app</div>
 </div>
 <script>
