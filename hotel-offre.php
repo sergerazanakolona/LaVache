@@ -38,8 +38,8 @@ if (!$hotel) {
     http_response_code(404);
     ?><!DOCTYPE html><html lang="fr"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Lien invalide - LaVache</title><link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet"></head>
-    <body class="bg-light"><div class="container py-5 text-center" style="max-width:480px">
-    <img src="vache.png" width="64" alt="LaVache"><h1 class="h5 mt-3">Ce lien n'est plus valable</h1>
+    <body class="bg-light"><div class="container py-5 text-center" style="max-width:540px">
+    <img src="vache.png" width="64" alt=""><h1 class="h5 mt-3">Ce lien n'est plus valable</h1>
     <p class="text-muted small">Il a expiré ou a été remplacé. Demandez-nous un nouveau lien.</p></div></body></html><?php
     exit;
 }
@@ -138,7 +138,13 @@ $dateLongue = (int) $dSyl->format('j') . ' ' . $moisFr[(int) $dSyl->format('n')]
     }
     .serif { font-family: "Cormorant Garamond", "Playfair Display", Georgia, "Times New Roman", serif; }
 
-    .barre-haut { max-width:700px; margin:0 auto .75rem; display:flex; align-items:center; justify-content:space-between; }
+    .lang-centre { margin:.6rem 0 0; }
+    .lang-inline { margin-left:.6rem; white-space:nowrap; vertical-align:middle; }
+    .lang-inline .lang button { padding:.08rem .4rem; font-size:.62rem; letter-spacing:.08em; }
+    .barre-haut { padding:.7rem .8rem 0; display:grid; grid-template-columns:1fr auto; align-items:center; }
+    .barre-haut .lang { justify-self:end; }
+    .centre-entete { text-align:center; min-width:0; }
+    .centre-entete .hotel-nom { margin:0; }
     .marque { display:flex; align-items:center; gap:.65rem; min-width:0; }
     .marque img { border-radius:.65rem; background:#f8fafc; border:1px solid #e2e8f0; padding:3px; object-fit:contain; flex-shrink:0; }
     .nav-live-info { display:flex; flex-direction:column; justify-content:center; align-items:flex-start; line-height:1.2; padding-left:.8rem; border-left:1px solid #e5e7eb; min-width:0; }
@@ -149,16 +155,16 @@ $dateLongue = (int) $dSyl->format('j') . ' ' . $moisFr[(int) $dSyl->format('n')]
     .lang button.on { background:#e5e9ee; color:#111827; font-weight:700; }
 
     .carte {
-      max-width:700px; margin:0 auto;
+      max-width:520px; margin:0 auto;
       background:rgba(255,255,255,.88);
       -webkit-backdrop-filter:blur(3px); backdrop-filter:blur(3px);
       border:1px solid #e2e8f0; border-radius:.9rem;
       box-shadow:0 6px 24px rgba(15,23,42,.10);
     }
-    .accueil { text-align:center; padding:1.6rem 1.2rem 1.1rem; }
-    .accueil .etoiles { color:#d9822b; letter-spacing:.1em; font-size:1rem; margin-top:.15rem; }
+    .accueil { text-align:center; padding:1rem .9rem .7rem; }
+    .accueil .etoiles { color:#d9822b; letter-spacing:.1em; font-size:1rem; white-space:nowrap; text-transform:none; }
     .accueil .bienvenue { font-style:italic; font-size:2.1rem; line-height:1.1; margin:0 0 .5rem; }
-    .accueil .hotel-nom { font-size:1.25rem; letter-spacing:.14em; text-transform:uppercase; margin:0; }
+    .accueil .hotel-nom, .centre-entete .hotel-nom { font-size:1.1rem; letter-spacing:.14em; text-transform:uppercase; margin:0; }
     .accueil .hotel-adr { font-size:.78rem; letter-spacing:.16em; text-transform:uppercase; color:#6b7280; margin:.5rem 0 0; }
     .filet { width:64px; height:2px; background:var(--encre); margin:.9rem auto; border:0; opacity:1; }
     .accueil .texte { font-size:1.12rem; line-height:1.55; color:#374151; margin:0 auto; max-width:30rem; }
@@ -169,7 +175,7 @@ $dateLongue = (int) $dSyl->format('j') . ' ' . $moisFr[(int) $dSyl->format('n')]
     .form-control, .form-select { border-radius:.6rem; background-color:rgba(255,255,255,.9); }
     .titre-section { font-family:Verdana, Geneva, sans-serif; font-size:14px; font-weight:400; line-height:1.2; text-transform:lowercase; letter-spacing:0; color:#0d6efd; margin:0; }
     .titre-ligne { display:flex; flex-wrap:wrap; align-items:center; gap:.4rem .7rem; margin-bottom:.7rem; }
-    .bloc-offre { border:1px solid var(--rouge); border-radius:.75rem; padding:.9rem 1rem; background:transparent; }
+    .bloc-offre { border:1px solid var(--rouge); border-radius:.75rem; padding:.65rem .75rem; background:transparent; }
     .bloc-offre .titre-section { color:var(--rouge); }
     .note { font-size:.74rem; color:#6b7280; }
     .valider-pointille { position:relative; display:inline-flex; align-items:center; gap:.3rem; background:#f8f9fa; border:1px dashed #ced4da; border-radius:.4rem; padding:.2rem .6rem; color:#146c43; font-family:Verdana, Geneva, sans-serif; font-size:14px; line-height:1.2; cursor:pointer; user-select:none; margin:0; }
@@ -185,36 +191,29 @@ $dateLongue = (int) $dSyl->format('j') . ' ' . $moisFr[(int) $dSyl->format('n')]
     .publier-pointille i { font-size:1em; }
     .btn-publier { background:var(--vert); border-color:var(--vert); color:#fff; border-radius:.6rem; font-weight:600; letter-spacing:.02em; }
     .btn-publier:hover, .btn-publier:focus { background:#157347; border-color:#146c43; color:#fff; }
-    .pied { max-width:700px; margin:.8rem auto 0; text-align:center; font-size:.72rem; color:#6b7280; }
+    .pied { max-width:520px; margin:.8rem auto 0; text-align:center; font-size:.72rem; color:#6b7280; }
     @media (max-width:576px) {
       .accueil .bienvenue { font-size:1.8rem; }
-      .accueil .hotel-nom { font-size:1.05rem; letter-spacing:.1em; }
+      .accueil .hotel-nom, .centre-entete .hotel-nom { font-size:.92rem; letter-spacing:.08em; }
       .accueil .texte { font-size:1.02rem; }
     }
   </style>
   <?php include __DIR__ . '/pwa-head.php'; ?>
 </head>
 <body>
-<div class="container py-3">
-  <div class="barre-haut">
-      <div class="marque">
-        <img src="vache.png" alt="LaVache" width="44" height="44">
-        <div class="nav-live-info">
-          <span class="nav-live-date" id="navDateLine">&nbsp;</span>
-        </div>
-      </div>
-      <div class="lang" role="group" aria-label="Langue / Language">
-        <button type="button" id="langFr" class="on">FR</button>
-        <button type="button" id="langEn">EN</button>
-      </div>
-    </div>
-
+<div class="container px-2 py-2" style="max-width:540px">
   <div class="carte">
   <?php if ($succes): ?>
     <div class="accueil">
       <div class="fs-1">✅</div>
       <h1 class="serif bienvenue" data-fr="Votre offre est publiée" data-en="Your offer is live">Votre offre est publiée</h1>
       <p class="hotel-nom serif"><?= $h($v['nom']) ?></p>
+      <div class="lang-centre">
+        <div class="lang" role="group" aria-label="Langue / Language">
+          <button type="button" id="langFr" class="on">FR</button>
+          <button type="button" id="langEn">EN</button>
+        </div>
+      </div>
       <hr class="filet">
       <p class="texte mb-1"><span data-fr="Chambre" data-en="Room">Chambre</span> <?= $h($succes['type']) ?> · <b style="color:inherit"><?= number_format($succes['prix'], 0, ',', ' ') ?> €</b> · <span data-fr="nuit du" data-en="night of">nuit du</span> <span class="dl"><?= $h($dateLongue) ?></span></p>
       <p class="note mb-3"><span data-fr="Code promo :" data-en="Promo code:">Code promo :</span> <strong><?= $h($succes['code']) ?></strong></p>
@@ -229,9 +228,8 @@ $dateLongue = (int) $dSyl->format('j') . ' ' . $moisFr[(int) $dSyl->format('n')]
     </div>
   <?php else: ?>
     <div class="accueil">
-      <p class="hotel-nom serif"><?= $h($v['nom']) ?></p>
-      <?php if ((int) $v['etoiles'] > 0): ?><div class="etoiles"><?= str_repeat('★', (int) $v['etoiles']) ?></div><?php endif; ?>
-      <p class="hotel-adr"><?= $h(trim($v['adresse'] . (trim($v['code_postal'] . ' ' . $v['ville']) !== '' ? ' · ' . trim($v['code_postal'] . ' ' . $v['ville']) : ''))) ?></p>
+      <p class="hotel-nom serif"><?= $h($v['nom']) ?><?php if ((int) $v['etoiles'] > 0): ?> <span class="etoiles"><?= str_repeat('★', (int) $v['etoiles']) ?></span><?php endif; ?></p>
+      <p class="hotel-adr"><?= $h(trim($v['adresse'] . (trim($v['code_postal'] . ' ' . $v['ville']) !== '' ? ' · ' . trim($v['code_postal'] . ' ' . $v['ville']) : ''))) ?><span class="lang-inline"><span class="lang" role="group" aria-label="Langue / Language"><button type="button" id="langFr" class="on">FR</button><button type="button" id="langEn">EN</button></span></span></p>
       <hr class="filet">
       <p class="texte serif">
         <span data-fr="Publiez votre offre " data-en="Publish your offer ">Publiez votre offre </span><span class="nav-live-sub" style="font-size:inherit;font-family:system-ui,-apple-system,&quot;Segoe UI&quot;,Roboto,sans-serif" data-fr="Saint-Sylvestre" data-en="New Year's Eve">Saint-Sylvestre</span><span data-fr=". Vérifiez les détails de votre hôtel (corrigez-les si besoin), puis saisissez votre offre. Elle est valable jusqu'à minuit le " data-en=". Check your hotel details (edit them if needed), then enter your offer. It is valid until midnight on ">. Vérifiez les détails de votre hôtel (corrigez-les si besoin), puis saisissez votre offre. Elle est valable jusqu'à minuit le </span><span class="dl"><?= $h($dateLongue) ?></span>.
@@ -315,7 +313,6 @@ $dateLongue = (int) $dSyl->format('j') . ' ' . $moisFr[(int) $dSyl->format('n')]
             <input type="number" name="prix" class="form-control" min="<?= (int) LAVACHE_PRIX_MIN ?>" step="1" value="<?= $h($v['prix']) ?>" placeholder="min <?= (int) LAVACHE_PRIX_MIN ?>" required inputmode="numeric">
           </div>
         </div>
-        <div class="note mt-2" data-fr="Tarif minimum <?= (int) LAVACHE_PRIX_MIN ?> €. Une offre = une nuit. En la renvoyant, vous remplacez votre offre précédente pour cette date." data-en="Minimum rate €<?= (int) LAVACHE_PRIX_MIN ?>. One offer = one night. Sending it again replaces your previous offer for this date.">Tarif minimum <?= (int) LAVACHE_PRIX_MIN ?> €. Une offre = une nuit. En la renvoyant, vous remplacez votre offre précédente pour cette date.</div>
         <div class="text-center mt-3">
           <button type="submit" class="publier-pointille"><span data-fr="Publier mon offre" data-en="Publish my offer">Publier mon offre</span> <i class="bi bi-play-fill"></i></button>
         </div>
