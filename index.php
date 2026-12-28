@@ -709,8 +709,9 @@ $shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' :
       border: 1px solid #198754; border-radius: 0.6rem; color: #146c43; background: #f3faf6;
       font-weight: 600; line-height: 1.35;
     }
-    .lang-contact { display: inline-flex; flex-direction: column; border: 1px solid #cfd6de; border-radius: 0.35rem; overflow: hidden; }
-    .lang-contact button { border: 0; background: transparent; padding: 0.12rem 0.5rem; line-height: 1.2; font-size: 0.7rem; letter-spacing: 0.1em; color: #6b7280; }
+    .deco-vert { display: inline-block; margin: 0.1rem 0 0.2rem; }
+    .lang-contact { display: inline-flex; border: 1px solid #cfd6de; border-radius: 0.35rem; overflow: hidden; }
+    .lang-contact button { border: 0; background: transparent; padding: 0.12rem 0.45rem; line-height: 1.2; font-size: 0.7rem; letter-spacing: 0.1em; color: #6b7280; }
     .lang-contact button.on { background: #e5e9ee; color: #111827; font-weight: 700; }
     .btn-contact {
       border: 1px solid #198754; background: #fff; color: #198754; border-radius: 0.5rem;
@@ -1175,20 +1176,18 @@ $shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' :
   <div class="modal fade modal-compact" id="modalContact" tabindex="-1" aria-labelledby="modalContactLabel" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
       <div class="modal-content">
-        <div class="modal-header align-items-center" style="border-bottom:1px solid #e5e7eb">
+        <div class="modal-header align-items-center justify-content-center border-0 pb-1 position-relative">
           <div class="d-flex align-items-center gap-2" id="modalContactLabel">
             <img src="vache.png" alt="" style="width:40px;height:40px;border-radius:.6rem;object-fit:cover">
             <div class="lh-sm">
-              <div class="fw-semibold" style="font-size:1.05rem" data-fr="Nous contacter" data-en="Contact us">Nous contacter</div>
+              <div class="d-flex align-items-center gap-2"><span class="fw-semibold" style="font-size:1.05rem" data-fr="Nous contacter" data-en="Contact us">Nous contacter</span><div class="lang-contact" role="group" aria-label="Langue / Language"><button type="button" id="contactLangFr" class="on">FR</button><button type="button" id="contactLangEn">EN</button></div></div>
               <span class="nav-live-date" id="contactDate">&nbsp;</span>
             </div>
           </div>
-          <div class="d-flex align-items-center gap-2 ms-auto">
-            <div class="lang-contact" role="group" aria-label="Langue / Language"><button type="button" id="contactLangFr" class="on">FR</button><button type="button" id="contactLangEn">EN</button></div>
-            <button type="button" class="btn-close m-0" data-bs-dismiss="modal" aria-label="Fermer"></button>
-          </div>
+          <button type="button" class="btn-close position-absolute" style="top:.9rem;right:.9rem" data-bs-dismiss="modal" aria-label="Fermer"></button>
         </div>
-        <div class="modal-body">
+        <div class="text-center"><svg class="deco-vert" width="96" height="10" viewBox="0 0 96 10" aria-hidden="true"><g fill="none" stroke="#198754" stroke-width="1" stroke-linecap="round"><path d="M2 5h38M56 5h38"/><path d="M48 1.5l3.5 3.5-3.5 3.5-3.5-3.5z"/></g></svg></div>
+        <div class="modal-body pt-2">
           <form id="formContact" novalidate>
             <input type="hidden" name="lang" id="contactLang" value="fr">
         <input type="hidden" name="csrf_token" value="<?= htmlspecialchars((string) ($_SESSION['csrf_token'] ?? ''), ENT_QUOTES, 'UTF-8') ?>">

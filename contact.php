@@ -67,9 +67,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
       background-attachment: fixed;
     }
     .carte { max-width:460px; margin:0 auto; background:rgba(255,255,255,.88); border:1px solid #e2e8f0; border-radius:.9rem; box-shadow:0 6px 24px rgba(15,23,42,.10); }
-    .entete { display:flex; align-items:center; gap:.6rem; padding:.8rem 1rem .7rem; border-bottom:1px solid #e5e7eb; }
-    .lang { display:inline-flex; flex-direction:column; border:1px solid #cfd6de; background:rgba(255,255,255,.7); border-radius:.35rem; overflow:hidden; }
-    .lang button { border:0; background:transparent; padding:.12rem .55rem; line-height:1.2; font-size:.7rem; letter-spacing:.1em; color:#6b7280; }
+    .entete { display:flex; align-items:center; justify-content:center; gap:.6rem; padding:.8rem 1rem .2rem; }
+    .deco { text-align:center; padding-bottom:.2rem; }
+    .lang { display:inline-flex; border:1px solid #cfd6de; background:rgba(255,255,255,.7); border-radius:.35rem; overflow:hidden; }
+    .lang button { border:0; background:transparent; padding:.12rem .5rem; line-height:1.2; font-size:.7rem; letter-spacing:.1em; color:#6b7280; }
     .lang button.on { background:#e5e9ee; color:#111827; font-weight:700; }
     .entete img { width:44px; height:44px; border-radius:.6rem; object-fit:cover; }
     .nav-live-date { font-size:.85rem; color:#6b7280; font-variant-numeric:tabular-nums; white-space:nowrap; }
@@ -85,11 +86,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
     <div class="entete">
       <a href="index.php"><img src="vache.png" alt=""></a>
       <div style="line-height:1.25">
-        <div style="font-weight:600;font-size:1.05rem" data-fr="Nous contacter" data-en="Contact us">Nous contacter</div>
+        <div class="d-flex align-items-center gap-2"><span style="font-weight:600;font-size:1.05rem" data-fr="Nous contacter" data-en="Contact us">Nous contacter</span><div class="lang" role="group" aria-label="Langue / Language"><button type="button" id="langFr" class="on">FR</button><button type="button" id="langEn">EN</button></div></div>
         <span class="nav-live-date" id="navDateLine">&nbsp;</span>
       </div>
-      <div class="lang ms-auto" role="group" aria-label="Langue / Language"><button type="button" id="langFr" class="on">FR</button><button type="button" id="langEn">EN</button></div>
     </div>
+    <div class="deco"><svg class="deco-vert" width="96" height="10" viewBox="0 0 96 10" aria-hidden="true"><g fill="none" stroke="#198754" stroke-width="1" stroke-linecap="round"><path d="M2 5h38M56 5h38"/><path d="M48 1.5l3.5 3.5-3.5 3.5-3.5-3.5z"/></g></svg></div>
     <div class="corps">
       <form id="formContact" novalidate>
         <input type="hidden" name="lang" id="contactLang" value="fr">
