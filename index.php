@@ -8,7 +8,7 @@ if (!headers_sent()) {
 
 // Vache + son d'ouverture (vache.png plein écran + vache.mp3) : true = activés, false = désactivés.
 // Les fichiers vache.png et vache.mp3 et tout le code restent en place : il suffit de remettre true pour les réactiver.
-$splashActif = true;
+$splashActif = false;
 // =============================================
 // index.php
 // Splash vache.png + vache.mp3 (synchronisés)
