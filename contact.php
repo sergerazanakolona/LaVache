@@ -16,6 +16,21 @@ const LAVACHE_CONTACT_DEST = 'serge.razanakolona@lavache.app';
 
 function contactRepondre(bool $ok, string $message, int $code = 200): void
 {
+    if (($_POST['lang'] ?? '') === 'en') {
+        $en = [
+            'Méthode non autorisée.' => 'Method not allowed.',
+            'Session expirée. Rechargez la page.' => 'Session expired. Please reload the page.',
+            'Merci, votre message a été envoyé.' => 'Thank you, your message has been sent.',
+            'Veuillez réessayer dans quelques secondes.' => 'Please try again in a few seconds.',
+            "Un message vient déjà d'être envoyé. Patientez une minute." => 'A message was just sent. Please wait a minute.',
+            'Indiquez votre nom.' => 'Please enter your name.',
+            'Adresse e-mail invalide.' => 'Invalid e-mail address.',
+            'Écrivez votre message (3000 caractères maximum).' => 'Please write your message (3000 characters max).',
+            'Envoi impossible pour le moment. Réessayez plus tard.' => 'Unable to send right now. Please try again later.',
+            'Merci, votre message a été envoyé. Nous vous répondons rapidement.' => 'Thank you, your message has been sent. We will reply shortly.',
+        ];
+        $message = $en[$message] ?? $message;
+    }
     header('Content-Type: application/json; charset=UTF-8');
     http_response_code($code);
     echo json_encode(['ok' => $ok, 'message' => $message], JSON_UNESCAPED_UNICODE);
@@ -52,7 +67,10 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
       background-attachment: fixed;
     }
     .carte { max-width:460px; margin:0 auto; background:rgba(255,255,255,.88); border:1px solid #e2e8f0; border-radius:.9rem; box-shadow:0 6px 24px rgba(15,23,42,.10); }
-    .entete { display:flex; align-items:center; gap:.6rem; padding:.8rem 1rem 0; }
+    .entete { display:flex; align-items:center; gap:.6rem; padding:.8rem 1rem .7rem; border-bottom:1px solid #e5e7eb; }
+    .lang { display:inline-flex; flex-direction:column; border:1px solid #cfd6de; background:rgba(255,255,255,.7); border-radius:.35rem; overflow:hidden; }
+    .lang button { border:0; background:transparent; padding:.12rem .55rem; line-height:1.2; font-size:.7rem; letter-spacing:.1em; color:#6b7280; }
+    .lang button.on { background:#e5e9ee; color:#111827; font-weight:700; }
     .entete img { width:44px; height:44px; border-radius:.6rem; object-fit:cover; }
     .nav-live-date { font-size:.85rem; color:#6b7280; font-variant-numeric:tabular-nums; white-space:nowrap; }
     .corps { padding:.8rem 1rem 1.1rem; }
@@ -67,20 +85,22 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
     <div class="entete">
       <a href="index.php"><img src="vache.png" alt=""></a>
       <div style="line-height:1.25">
-        <div style="font-weight:600;font-size:1.05rem">Nous contacter</div>
+        <div style="font-weight:600;font-size:1.05rem" data-fr="Nous contacter" data-en="Contact us">Nous contacter</div>
         <span class="nav-live-date" id="navDateLine">&nbsp;</span>
       </div>
+      <div class="lang ms-auto" role="group" aria-label="Langue / Language"><button type="button" id="langFr" class="on">FR</button><button type="button" id="langEn">EN</button></div>
     </div>
     <div class="corps">
       <form id="formContact" novalidate>
+        <input type="hidden" name="lang" id="contactLang" value="fr">
         <input type="hidden" name="csrf_token" value="<?= $h($_SESSION['csrf_token']) ?>">
         <div class="piege" aria-hidden="true"><input type="text" name="site" tabindex="-1" autocomplete="off"></div>
-        <div class="mb-2"><input type="text" class="form-control form-control-sm" name="nom" placeholder="Votre nom *" maxlength="120" required></div>
-        <div class="mb-2"><input type="text" class="form-control form-control-sm" name="hotel" placeholder="Votre hôtel" maxlength="160"></div>
-        <div class="mb-2"><input type="email" class="form-control form-control-sm" name="email" placeholder="Votre e-mail *" maxlength="190" required></div>
-        <div class="mb-2"><textarea class="form-control form-control-sm" name="message" rows="5" placeholder="Votre message *" maxlength="3000" required></textarea></div>
+        <div class="mb-2"><input type="text" class="form-control form-control-sm" name="nom" placeholder="Votre nom *" data-ph-fr="Votre nom *" data-ph-en="Your name *" maxlength="120" required></div>
+        <div class="mb-2"><input type="text" class="form-control form-control-sm" name="hotel" placeholder="Votre hôtel" data-ph-fr="Votre hôtel" data-ph-en="Your hotel" maxlength="160"></div>
+        <div class="mb-2"><input type="email" class="form-control form-control-sm" name="email" placeholder="Votre e-mail *" data-ph-fr="Votre e-mail *" data-ph-en="Your e-mail *" maxlength="190" required></div>
+        <div class="mb-2"><textarea class="form-control form-control-sm" name="message" rows="5" placeholder="Votre message *" data-ph-fr="Votre message *" data-ph-en="Your message *" maxlength="3000" required></textarea></div>
         <div id="contactRetour" class="small mb-2" role="status"></div>
-        <div class="text-end"><button type="submit" class="btn btn-success btn-sm" id="contactEnvoyer"><i class="bi bi-send"></i> Envoyer</button></div>
+        <div class="text-end"><button type="submit" class="btn btn-success btn-sm" id="contactEnvoyer"><i class="bi bi-send"></i> <span data-fr="Envoyer" data-en="Send">Envoyer</span></button></div>
       </form>
     </div>
   </div>
@@ -88,12 +108,25 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
 </div>
 <script>
   (function () {
+    var langue = 'fr';
     function horloge() {
+      var loc = langue === 'en' ? 'en-GB' : 'fr-FR';
       var now = new Date();
-      var d = now.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Europe/Paris' });
-      var t = now.toLocaleTimeString('fr-FR', { hour12: false, timeZone: 'Europe/Paris' });
+      var d = now.toLocaleDateString(loc, { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Europe/Paris' });
+      var t = now.toLocaleTimeString(loc, { hour12: false, timeZone: 'Europe/Paris' });
       document.getElementById('navDateLine').textContent = d.charAt(0).toUpperCase() + d.slice(1) + ' | ' + t;
     }
+    function setLangue(l) {
+      langue = l; document.documentElement.lang = l;
+      document.querySelectorAll('[data-fr]').forEach(function (e) { e.textContent = e.getAttribute('data-' + l); });
+      document.querySelectorAll('[data-ph-fr]').forEach(function (e) { e.placeholder = e.getAttribute('data-ph-' + l); });
+      document.getElementById('contactLang').value = l;
+      document.getElementById('langFr').classList.toggle('on', l === 'fr');
+      document.getElementById('langEn').classList.toggle('on', l === 'en');
+      horloge();
+    }
+    document.getElementById('langFr').addEventListener('click', function () { setLangue('fr'); });
+    document.getElementById('langEn').addEventListener('click', function () { setLangue('en'); });
     horloge(); setInterval(horloge, 1000);
     var f = document.getElementById('formContact');
     f.addEventListener('submit', function (e) {
@@ -101,13 +134,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
       var retour = document.getElementById('contactRetour'), bt = document.getElementById('contactEnvoyer');
       retour.className = 'small mb-2'; retour.textContent = ''; bt.disabled = true;
       fetch('contact.php', { method: 'POST', body: new FormData(f), credentials: 'same-origin' })
-        .then(function (r) { return r.json().catch(function () { return { ok: false, message: 'Erreur. Réessayez.' }; }); })
+        .then(function (r) { return r.json().catch(function () { return { ok: false, message: langue === 'en' ? 'Error. Please try again.' : 'Erreur. Réessayez.' }; }); })
         .then(function (d) {
           retour.className = 'small mb-2 ' + (d.ok ? 'text-success' : 'text-danger');
           retour.textContent = d.message || '';
           if (d.ok) { f.reset(); setTimeout(function () { bt.disabled = false; }, 60000); } else { bt.disabled = false; }
         })
-        .catch(function () { retour.className = 'small mb-2 text-danger'; retour.textContent = 'Erreur de connexion. Réessayez.'; bt.disabled = false; });
+        .catch(function () { retour.className = 'small mb-2 text-danger'; retour.textContent = langue === 'en' ? 'Connection error. Please try again.' : 'Erreur de connexion. Réessayez.'; bt.disabled = false; });
     });
   })();
 </script>

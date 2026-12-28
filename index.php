@@ -709,6 +709,9 @@ $shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' :
       border: 1px solid #198754; border-radius: 0.6rem; color: #146c43; background: #f3faf6;
       font-weight: 600; line-height: 1.35;
     }
+    .lang-contact { display: inline-flex; flex-direction: column; border: 1px solid #cfd6de; border-radius: 0.35rem; overflow: hidden; }
+    .lang-contact button { border: 0; background: transparent; padding: 0.12rem 0.5rem; line-height: 1.2; font-size: 0.7rem; letter-spacing: 0.1em; color: #6b7280; }
+    .lang-contact button.on { background: #e5e9ee; color: #111827; font-weight: 700; }
     .btn-contact {
       border: 1px solid #198754; background: #fff; color: #198754; border-radius: 0.5rem;
       padding: 0.25rem 0.8rem; font-size: 0.88rem; font-weight: 600;
@@ -1172,26 +1175,30 @@ $shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' :
   <div class="modal fade modal-compact" id="modalContact" tabindex="-1" aria-labelledby="modalContactLabel" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
       <div class="modal-content">
-        <div class="modal-header border-0 pb-0 align-items-center">
+        <div class="modal-header align-items-center" style="border-bottom:1px solid #e5e7eb">
           <div class="d-flex align-items-center gap-2" id="modalContactLabel">
             <img src="vache.png" alt="" style="width:40px;height:40px;border-radius:.6rem;object-fit:cover">
             <div class="lh-sm">
-              <div class="fw-semibold" style="font-size:1.05rem">Nous contacter</div>
+              <div class="fw-semibold" style="font-size:1.05rem" data-fr="Nous contacter" data-en="Contact us">Nous contacter</div>
               <span class="nav-live-date" id="contactDate">&nbsp;</span>
             </div>
           </div>
-          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fermer"></button>
+          <div class="d-flex align-items-center gap-2 ms-auto">
+            <div class="lang-contact" role="group" aria-label="Langue / Language"><button type="button" id="contactLangFr" class="on">FR</button><button type="button" id="contactLangEn">EN</button></div>
+            <button type="button" class="btn-close m-0" data-bs-dismiss="modal" aria-label="Fermer"></button>
+          </div>
         </div>
         <div class="modal-body">
           <form id="formContact" novalidate>
-            <input type="hidden" name="csrf_token" value="<?= htmlspecialchars((string) ($_SESSION['csrf_token'] ?? ''), ENT_QUOTES, 'UTF-8') ?>">
+            <input type="hidden" name="lang" id="contactLang" value="fr">
+        <input type="hidden" name="csrf_token" value="<?= htmlspecialchars((string) ($_SESSION['csrf_token'] ?? ''), ENT_QUOTES, 'UTF-8') ?>">
             <div style="position:absolute;left:-9999px" aria-hidden="true"><input type="text" name="site" tabindex="-1" autocomplete="off"></div>
-            <div class="mb-2"><input type="text" class="form-control form-control-sm" name="nom" placeholder="Votre nom *" maxlength="120" required></div>
-            <div class="mb-2"><input type="text" class="form-control form-control-sm" name="hotel" placeholder="Votre hôtel" maxlength="160"></div>
-            <div class="mb-2"><input type="email" class="form-control form-control-sm" name="email" placeholder="Votre e-mail *" maxlength="190" required></div>
-            <div class="mb-2"><textarea class="form-control form-control-sm" name="message" rows="4" placeholder="Votre message *" maxlength="3000" required></textarea></div>
+            <div class="mb-2"><input type="text" class="form-control form-control-sm" name="nom" placeholder="Votre nom *" data-ph-fr="Votre nom *" data-ph-en="Your name *" maxlength="120" required></div>
+            <div class="mb-2"><input type="text" class="form-control form-control-sm" name="hotel" placeholder="Votre hôtel" data-ph-fr="Votre hôtel" data-ph-en="Your hotel" maxlength="160"></div>
+            <div class="mb-2"><input type="email" class="form-control form-control-sm" name="email" placeholder="Votre e-mail *" data-ph-fr="Votre e-mail *" data-ph-en="Your e-mail *" maxlength="190" required></div>
+            <div class="mb-2"><textarea class="form-control form-control-sm" name="message" rows="4" placeholder="Votre message *" data-ph-fr="Votre message *" data-ph-en="Your message *" maxlength="3000" required></textarea></div>
             <div id="contactRetour" class="small mb-2" role="status"></div>
-            <div class="text-end"><button type="submit" class="btn btn-success btn-sm" id="contactEnvoyer"><i class="bi bi-send"></i> Envoyer</button></div>
+            <div class="text-end"><button type="submit" class="btn btn-success btn-sm" id="contactEnvoyer"><i class="bi bi-send"></i> <span data-fr="Envoyer" data-en="Send">Envoyer</span></button></div>
           </form>
         </div>
       </div>
@@ -1249,20 +1256,40 @@ $shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' :
   (function () {
     const f = document.getElementById('formContact');
     if (!f) return;
+    let langue = 'fr';
+    function horlogeContact() {
+      const loc = langue === 'en' ? 'en-GB' : 'fr-FR', now = new Date();
+      const d = now.toLocaleDateString(loc, { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Europe/Paris' });
+      const t = now.toLocaleTimeString(loc, { hour12: false, timeZone: 'Europe/Paris' });
+      document.getElementById('contactDate').textContent = d.charAt(0).toUpperCase() + d.slice(1) + ' | ' + t;
+    }
+    function setLangue(l) {
+      langue = l;
+      const m = document.getElementById('modalContact');
+      m.querySelectorAll('[data-fr]').forEach(function (e) { e.textContent = e.getAttribute('data-' + l); });
+      m.querySelectorAll('[data-ph-fr]').forEach(function (e) { e.placeholder = e.getAttribute('data-ph-' + l); });
+      document.getElementById('contactLang').value = l;
+      document.getElementById('contactLangFr').classList.toggle('on', l === 'fr');
+      document.getElementById('contactLangEn').classList.toggle('on', l === 'en');
+      horlogeContact();
+    }
+    document.getElementById('contactLangFr').addEventListener('click', function () { setLangue('fr'); });
+    document.getElementById('contactLangEn').addEventListener('click', function () { setLangue('en'); });
+    horlogeContact(); setInterval(horlogeContact, 1000);
     f.addEventListener('submit', function (e) {
       e.preventDefault();
       const retour = document.getElementById('contactRetour'), bt = document.getElementById('contactEnvoyer');
       retour.className = 'small mb-2'; retour.textContent = '';
       bt.disabled = true;
       fetch('contact.php', { method: 'POST', body: new FormData(f), credentials: 'same-origin' })
-        .then(function (r) { return r.json().catch(function () { return { ok: false, message: 'Erreur. Réessayez.' }; }); })
+        .then(function (r) { return r.json().catch(function () { return { ok: false, message: langue === 'en' ? 'Error. Please try again.' : 'Erreur. Réessayez.' }; }); })
         .then(function (d) {
           retour.className = 'small mb-2 ' + (d.ok ? 'text-success' : 'text-danger');
           retour.textContent = d.message || '';
           if (d.ok) { f.reset(); } else { bt.disabled = false; }
           if (d.ok) { setTimeout(function () { bt.disabled = false; }, 60000); }
         })
-        .catch(function () { retour.className = 'small mb-2 text-danger'; retour.textContent = 'Erreur de connexion. Réessayez.'; bt.disabled = false; });
+        .catch(function () { retour.className = 'small mb-2 text-danger'; retour.textContent = langue === 'en' ? 'Connection error. Please try again.' : 'Erreur de connexion. Réessayez.'; bt.disabled = false; });
     });
   })();
   </script>
@@ -1303,10 +1330,6 @@ $shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' :
       const navDateEl = document.getElementById('navDateLine');
       if (navDateEl) {
         navDateEl.textContent = formatted;
-      }
-      const contactDateEl = document.getElementById('contactDate');
-      if (contactDateEl) {
-        contactDateEl.textContent = formatted;
       }
       const modalDateEl = document.getElementById('mDate');
       if (modalDateEl) {
