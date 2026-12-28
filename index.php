@@ -1172,12 +1172,17 @@ $shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' :
   <div class="modal fade modal-compact" id="modalContact" tabindex="-1" aria-labelledby="modalContactLabel" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
       <div class="modal-content">
-        <div class="modal-header border-0 pb-0">
-          <h5 class="modal-title" id="modalContactLabel">Nous contacter</h5>
+        <div class="modal-header border-0 pb-0 align-items-center">
+          <div class="d-flex align-items-center gap-2" id="modalContactLabel">
+            <img src="vache.png" alt="" style="width:40px;height:40px;border-radius:.6rem;object-fit:cover">
+            <div class="lh-sm">
+              <div class="fw-semibold" style="font-size:1.05rem">Nous contacter</div>
+              <span class="nav-live-date" id="contactDate">&nbsp;</span>
+            </div>
+          </div>
           <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fermer"></button>
         </div>
         <div class="modal-body">
-          <p class="small text-muted mb-3">Hôtelier, publiez gratuitement vos offres pour la Saint-Sylvestre. Écrivez-nous :</p>
           <form id="formContact" novalidate>
             <input type="hidden" name="csrf_token" value="<?= htmlspecialchars((string) ($_SESSION['csrf_token'] ?? ''), ENT_QUOTES, 'UTF-8') ?>">
             <div style="position:absolute;left:-9999px" aria-hidden="true"><input type="text" name="site" tabindex="-1" autocomplete="off"></div>
@@ -1298,6 +1303,10 @@ $shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' :
       const navDateEl = document.getElementById('navDateLine');
       if (navDateEl) {
         navDateEl.textContent = formatted;
+      }
+      const contactDateEl = document.getElementById('contactDate');
+      if (contactDateEl) {
+        contactDateEl.textContent = formatted;
       }
       const modalDateEl = document.getElementById('mDate');
       if (modalDateEl) {
