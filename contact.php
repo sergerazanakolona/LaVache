@@ -12,7 +12,7 @@ if (session_status() === PHP_SESSION_NONE) {
 header('Cache-Control: no-store');
 header('X-Robots-Tag: noindex, nofollow');
 
-const LAVACHE_CONTACT_DEST = 'serge.razanakolona@lavache.app';
+const LAVACHE_CONTACT_DEST = 'contact@lavache.app';
 
 function contactRepondre(bool $ok, string $message, int $code = 200): void
 {
