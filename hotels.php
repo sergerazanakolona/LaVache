@@ -541,9 +541,10 @@ try {
       gap: 0.6rem;
     }
 
-    .hotel-row-card { flex-wrap: wrap; }
-    .hotel-info { flex: 1 1 200px; }
-    .hotel-actions { display: flex; align-items: center; gap: 0.3rem; flex: 0 0 auto; margin-left: auto; }
+    /* Comme plus-hotels-rooms.php : nom et adresse sur une ligne chacun, raccourcis avec …, icônes toujours sur la même ligne */
+    .hotel-row-card { flex-wrap: nowrap; gap: 0.4rem; }
+    .hotel-info { flex: 1 1 auto; min-width: 0; overflow: hidden; }
+    .hotel-actions { display: inline-flex; align-items: center; gap: 0.2rem; flex: 0 0 auto; margin-left: auto; }
     .hotel-actions .btn-invite { margin-right: 0; }
     .row-icon-btn {
       width: 30px; height: 30px; border-radius: 0.45rem; border: 1px solid #dee2e6;
@@ -642,15 +643,14 @@ try {
 
     /* Bouton « offre » : pastille ronde vide, contour vert fin, icône verte */
     .btn-publier-offre, .btn.btn-publier-offre {
-      width: 26px; height: 26px; min-width: 26px !important;
+      width: 27px; height: 27px; min-width: 27px !important;
       border-radius: 50% !important; padding: 0 !important;
       background: #ffffff !important; border: 1px solid #198754 !important; color: #198754 !important;
       font-size: 0.78rem; letter-spacing: 0;
     }
     /* Icônes de la ligne : un peu plus petites pour tenir sur une ligne */
-    .hotel-actions { gap: 0.22rem; }
-    .row-icon-btn, .btn-invite { width: 26px !important; height: 26px !important; font-size: 0.75rem !important; border-radius: 0.4rem; }
-    .btn-invite { font-size: 0.75rem !important; }
+    .hotel-actions { gap: 0.15rem; }
+    .row-icon-btn, .btn-invite { width: 27px !important; height: 27px !important; font-size: 0.8rem !important; border-radius: 0.45rem; }
     .btn-publier-offre:hover,
     .btn-publier-offre:focus {
       background: #e8f5ee !important;
