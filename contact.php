@@ -86,7 +86,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
     <div class="entete">
       <a href="index.php"><img src="vache.png" alt=""></a>
       <div style="line-height:1.25">
-        <div class="d-flex align-items-center gap-2"><span style="font-weight:600;font-size:1.05rem" data-fr="Nous contacter" data-en="Contact us">Nous contacter</span><div class="lang" role="group" aria-label="Langue / Language"><button type="button" id="langFr" class="on">FR</button><button type="button" id="langEn">EN</button></div></div>
+        <div style="font-weight:600;font-size:1.05rem">Nous contacter</div>
         <span class="nav-live-date" id="navDateLine">&nbsp;</span>
       </div>
     </div>
@@ -122,12 +122,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
       document.querySelectorAll('[data-fr]').forEach(function (e) { e.textContent = e.getAttribute('data-' + l); });
       document.querySelectorAll('[data-ph-fr]').forEach(function (e) { e.placeholder = e.getAttribute('data-ph-' + l); });
       document.getElementById('contactLang').value = l;
-      document.getElementById('langFr').classList.toggle('on', l === 'fr');
-      document.getElementById('langEn').classList.toggle('on', l === 'en');
       horloge();
     }
-    document.getElementById('langFr').addEventListener('click', function () { setLangue('fr'); });
-    document.getElementById('langEn').addEventListener('click', function () { setLangue('en'); });
     horloge(); setInterval(horloge, 1000);
     var f = document.getElementById('formContact');
     f.addEventListener('submit', function (e) {

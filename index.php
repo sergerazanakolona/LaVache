@@ -1180,7 +1180,7 @@ $shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' :
           <div class="d-flex align-items-center gap-2" id="modalContactLabel">
             <img src="vache.png" alt="" style="width:40px;height:40px;border-radius:.6rem;object-fit:cover">
             <div class="lh-sm">
-              <div class="d-flex align-items-center gap-2"><span class="fw-semibold" style="font-size:1.05rem" data-fr="Nous contacter" data-en="Contact us">Nous contacter</span><div class="lang-contact" role="group" aria-label="Langue / Language"><button type="button" id="contactLangFr" class="on">FR</button><button type="button" id="contactLangEn">EN</button></div></div>
+              <div class="fw-semibold" style="font-size:1.05rem" data-fr="Nous contacter" data-en="Contact us">Nous contacter</div>
               <span class="nav-live-date" id="contactDate">&nbsp;</span>
             </div>
           </div>
@@ -1268,12 +1268,8 @@ $shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' :
       m.querySelectorAll('[data-fr]').forEach(function (e) { e.textContent = e.getAttribute('data-' + l); });
       m.querySelectorAll('[data-ph-fr]').forEach(function (e) { e.placeholder = e.getAttribute('data-ph-' + l); });
       document.getElementById('contactLang').value = l;
-      document.getElementById('contactLangFr').classList.toggle('on', l === 'fr');
-      document.getElementById('contactLangEn').classList.toggle('on', l === 'en');
       horlogeContact();
     }
-    document.getElementById('contactLangFr').addEventListener('click', function () { setLangue('fr'); });
-    document.getElementById('contactLangEn').addEventListener('click', function () { setLangue('en'); });
     horlogeContact(); setInterval(horlogeContact, 1000);
     f.addEventListener('submit', function (e) {
       e.preventDefault();
