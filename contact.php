@@ -68,6 +68,8 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
     }
     .carte { max-width:460px; margin:0 auto; background:rgba(255,255,255,.88); border:1px solid #e2e8f0; border-radius:.9rem; box-shadow:0 6px 24px rgba(15,23,42,.10); }
     .entete { display:flex; align-items:center; justify-content:center; gap:.6rem; padding:.8rem 1rem .2rem; }
+    .lang-chip { margin-left: .5cm; border: 0; border-radius: .3rem; padding: .05rem .45rem; background: #efe9dc; color: #7a4a2b; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .8rem; font-weight: 400; line-height: 1.4; cursor: pointer; vertical-align: middle; }
+    .lang-chip:hover, .lang-chip:focus { background: #e6dcc7; }
     .deco { text-align:center; padding-bottom:.2rem; }
     .lang { display:inline-flex; border:1px solid #cfd6de; background:rgba(255,255,255,.7); border-radius:.35rem; overflow:hidden; }
     .lang button { border:0; background:transparent; padding:.12rem .5rem; line-height:1.2; font-size:.7rem; letter-spacing:.1em; color:#6b7280; }
@@ -86,7 +88,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
     <div class="entete">
       <a href="index.php"><img src="vache.png" alt=""></a>
       <div style="line-height:1.25">
-        <div style="font-weight:600;font-size:1.05rem">Nous contacter</div>
+        <div class="d-flex align-items-center"><span style="font-weight:600;font-size:1.05rem" data-fr="Nous contacter" data-en="Contact us">Nous contacter</span><button type="button" class="lang-chip" id="langBtn" title="English version">.eng&gt;</button></div>
         <span class="nav-live-date" id="navDateLine">&nbsp;</span>
       </div>
     </div>
@@ -122,8 +124,13 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
       document.querySelectorAll('[data-fr]').forEach(function (e) { e.textContent = e.getAttribute('data-' + l); });
       document.querySelectorAll('[data-ph-fr]').forEach(function (e) { e.placeholder = e.getAttribute('data-ph-' + l); });
       document.getElementById('contactLang').value = l;
+      var chip = document.getElementById('langBtn');
+      chip.textContent = l === 'fr' ? '.eng>' : '.fra>';
+      chip.title = l === 'fr' ? 'English version' : 'Version française';
       horloge();
     }
+    document.getElementById('langBtn').addEventListener('click', function () { setLangue(langue === 'fr' ? 'en' : 'fr'); });
+    if (new URLSearchParams(location.search).get('lang') === 'en') { setLangue('en'); }
     horloge(); setInterval(horloge, 1000);
     var f = document.getElementById('formContact');
     f.addEventListener('submit', function (e) {
