@@ -8,7 +8,7 @@ if (!headers_sent()) {
 
 // Vache + son d'ouverture (vache.png plein écran + vache.mp3) : true = activés, false = désactivés.
 // Les fichiers vache.png et vache.mp3 et tout le code restent en place : il suffit de remettre true pour les réactiver.
-$splashActif = false;
+$splashActif = true;
 // =============================================
 // index.php
 // Splash vache.png + vache.mp3 (synchronisés)
@@ -40,6 +40,7 @@ require_once __DIR__ . '/pubs.php';
 require_once __DIR__ . '/vedette.php';
 $today = lavacheAujourdhui();
 
+$_SESSION['contact_ouvert'] = time();
 if (empty($_SESSION['csrf_token'])) {
     $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
 }
@@ -703,6 +704,18 @@ $shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' :
       background: #fff; border-radius: 1rem; padding: 2rem 1rem;
       text-align: center; color: #6c757d;
     }
+    .empty-avis {
+      margin: 1rem auto 0; max-width: 28rem; padding: 0.6rem 0.8rem;
+      border: 1px solid #198754; border-radius: 0.6rem; color: #146c43; background: #f3faf6;
+      font-weight: 600; line-height: 1.35;
+    }
+    .btn-contact {
+      border: 1px solid #198754; background: #fff; color: #198754; border-radius: 0.5rem;
+      padding: 0.25rem 0.8rem; font-size: 0.88rem; font-weight: 600;
+    }
+    .btn-contact:hover, .btn-contact:focus { background: #e8f5ee; color: #146c43; }
+    .empty-aide { margin-top: 1rem; font-size: 0.9rem; }
+    .empty-lien { display: inline-block; margin-left: 0.25rem; color: #198754; font-weight: 600; text-decoration: none; border-bottom: 1px solid currentColor; }
 
     /* Lien partagé (lavache-XXXXXXXX ou ?offre=ID) : seule la modale s'affiche */
     body.mode-offre #splash,
@@ -1048,6 +1061,20 @@ $shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' :
             Aucune offre ne correspond à « <?= htmlspecialchars($search, ENT_QUOTES, 'UTF-8') ?> ».
           <?php else: ?>
             <?= $estAujourdhui ? 'Aucune offre disponible pour le moment.' : 'Aucune offre publiée pour cette date.' ?>
+            <?php if ((new DateTime('now', new DateTimeZone('Europe/Paris')))->format('Y-m-d') < '2027-01-01'): ?>
+              <div class="empty-avis">
+                Avant notre ouverture le 1er janvier 2027, publiez gratuitement vos offres pour la Saint-Sylvestre.
+                <div class="mt-2">
+                  <button type="button" class="btn-contact" data-bs-toggle="modal" data-bs-target="#modalContact">
+                    <i class="bi bi-envelope"></i> Nous contacter
+                  </button>
+                </div>
+              </div>
+            <?php endif; ?>
+            <div class="empty-aide">
+              Vous cherchez une chambre ? Consultez nos hôtels et demandez une disponibilité.
+              <a href="plus-hotels-rooms.php" class="empty-lien">Voir les hôtels</a>
+            </div>
           <?php endif; ?>
         </div>
       <?php else: ?>
@@ -1142,6 +1169,30 @@ $shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' :
     </div>
   </div>
 
+  <div class="modal fade modal-compact" id="modalContact" tabindex="-1" aria-labelledby="modalContactLabel" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content">
+        <div class="modal-header border-0 pb-0">
+          <h5 class="modal-title" id="modalContactLabel">Nous contacter</h5>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fermer"></button>
+        </div>
+        <div class="modal-body">
+          <p class="small text-muted mb-3">Hôtelier, publiez gratuitement vos offres pour la Saint-Sylvestre. Écrivez-nous :</p>
+          <form id="formContact" novalidate>
+            <input type="hidden" name="csrf_token" value="<?= htmlspecialchars((string) ($_SESSION['csrf_token'] ?? ''), ENT_QUOTES, 'UTF-8') ?>">
+            <div style="position:absolute;left:-9999px" aria-hidden="true"><input type="text" name="site" tabindex="-1" autocomplete="off"></div>
+            <div class="mb-2"><input type="text" class="form-control form-control-sm" name="nom" placeholder="Votre nom *" maxlength="120" required></div>
+            <div class="mb-2"><input type="text" class="form-control form-control-sm" name="hotel" placeholder="Votre hôtel" maxlength="160"></div>
+            <div class="mb-2"><input type="email" class="form-control form-control-sm" name="email" placeholder="Votre e-mail *" maxlength="190" required></div>
+            <div class="mb-2"><textarea class="form-control form-control-sm" name="message" rows="4" placeholder="Votre message *" maxlength="3000" required></textarea></div>
+            <div id="contactRetour" class="small mb-2" role="status"></div>
+            <div class="text-end"><button type="submit" class="btn btn-success btn-sm" id="contactEnvoyer"><i class="bi bi-send"></i> Envoyer</button></div>
+          </form>
+        </div>
+      </div>
+    </div>
+  </div>
+
   <div class="modal fade modal-compact" id="modalBooking" tabindex="-1" aria-hidden="true">
     <div class="modal-dialog modal-dialog-centered">
       <div class="modal-content">
@@ -1188,6 +1239,28 @@ $shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' :
   </div>
 
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
+  <script>
+  // Formulaire « Nous contacter »
+  (function () {
+    const f = document.getElementById('formContact');
+    if (!f) return;
+    f.addEventListener('submit', function (e) {
+      e.preventDefault();
+      const retour = document.getElementById('contactRetour'), bt = document.getElementById('contactEnvoyer');
+      retour.className = 'small mb-2'; retour.textContent = '';
+      bt.disabled = true;
+      fetch('contact.php', { method: 'POST', body: new FormData(f), credentials: 'same-origin' })
+        .then(function (r) { return r.json().catch(function () { return { ok: false, message: 'Erreur. Réessayez.' }; }); })
+        .then(function (d) {
+          retour.className = 'small mb-2 ' + (d.ok ? 'text-success' : 'text-danger');
+          retour.textContent = d.message || '';
+          if (d.ok) { f.reset(); } else { bt.disabled = false; }
+          if (d.ok) { setTimeout(function () { bt.disabled = false; }, 60000); }
+        })
+        .catch(function () { retour.className = 'small mb-2 text-danger'; retour.textContent = 'Erreur de connexion. Réessayez.'; bt.disabled = false; });
+    });
+  })();
+  </script>
   <script src="lavache-partage.js"></script>
   <script>
     function getFormattedFrenchDateTime() {
