@@ -44,6 +44,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'creer
         $sortie(400, ['ok' => false, 'message' => 'Jeton de sécurité invalide. Rechargez la page.']);
     }
     $hotelIdInv = (int) ($_POST['hotel_id'] ?? 0);
+    $occInv = (($_POST['d'] ?? '') === '14-02') ? '14-02' : '31-12'; // Saint-Valentin ou Saint-Sylvestre
     $stInv = $pdo->prepare('SELECT id, nom, ville FROM hotels WHERE id = ? LIMIT 1');
     $stInv->execute([$hotelIdInv]);
     $hotelInv = $stInv->fetch();
@@ -54,6 +55,9 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'creer
         $jetonInv = bin2hex(random_bytes(8)); // 16 caractères : lien court /p-…
         $maintenantInv = new DateTime('now', new DateTimeZone('Europe/Paris'));
         $expireInv = (clone $maintenantInv)->modify('+21 days');
+        if ($occInv === '14-02') { // le lien Saint-Valentin vit jusqu'à minuit le jour de la Saint-Valentin
+            $expireInv = new DateTime(lavacheDatesSpeciales()['14-02']['date'] . ' 23:59:59', new DateTimeZone('Europe/Paris'));
+        }
         $pdo->prepare('INSERT INTO hotel_invitations (hotel_id, token_hash, expire_le, created_at) VALUES (?, ?, ?, ?)')
             ->execute([$hotelIdInv, hash('sha256', $jetonInv), $expireInv->format('Y-m-d H:i:s'), $maintenantInv->format('Y-m-d H:i:s')]);
     } catch (Throwable $e) {
@@ -63,13 +67,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'creer
     $protoInv = (!empty($_SERVER['HTTPS']) && $_SERVER['HTTPS'] !== 'off') ? 'https' : 'http';
     $hoteInv = $_SERVER['HTTP_HOST'] ?? 'lavache.app';
     $dirInv = (strpos($hoteInv, 'lavache.app') !== false) ? '' : rtrim(str_replace('\\', '/', dirname($_SERVER['SCRIPT_NAME'] ?? '')), '/');
-    $lienInv = $protoInv . '://' . $hoteInv . $dirInv . '/p-' . $jetonInv;
+    $lienInv = $protoInv . '://' . $hoteInv . $dirInv . '/p-' . $jetonInv . ($occInv === '14-02' ? '?d=14-02' : '');
 
     $sortie(200, [
         'ok' => true,
         'hotel' => (string) $hotelInv['nom'],
         'ville' => (string) $hotelInv['ville'],
         'lien' => $lienInv,
+        'expire' => $expireInv->format('d/m/Y'),
     ]);
 }
 
@@ -154,10 +159,14 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'publi
     }
 }
 
+$shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' : 'http')
+           . '://' . ($_SERVER['HTTP_HOST'] ?? 'localhost')
+           . rtrim(str_replace('\\', '/', dirname($_SERVER['SCRIPT_NAME'] ?? '/')), '/');
+
 // Récupération de la liste des hôtels
 $etoilesSelect = !empty($hotelColumns['etoiles']) ? "etoiles" : "0 AS etoiles";
 $hotels = $pdo->query("
-    SELECT id, nom, adresse, code_postal, ville, {$etoilesSelect}
+    SELECT id, nom, adresse, code_postal, ville, telephone, email, {$etoilesSelect}
     FROM hotels
     ORDER BY nom ASC
 ")->fetchAll();
@@ -532,6 +541,21 @@ try {
       gap: 0.6rem;
     }
 
+    .hotel-row-card { flex-wrap: wrap; }
+    .hotel-info { flex: 1 1 200px; }
+    .hotel-actions { display: flex; align-items: center; gap: 0.3rem; flex: 0 0 auto; margin-left: auto; }
+    .hotel-actions .btn-invite { margin-right: 0; }
+    .row-icon-btn {
+      width: 30px; height: 30px; border-radius: 0.45rem; border: 1px solid #dee2e6;
+      background: #f8fafc; color: #111827; display: inline-flex; align-items: center;
+      justify-content: center; font-size: 0.85rem; text-decoration: none; cursor: pointer;
+      padding: 0; flex-shrink: 0; transition: background-color 0.15s ease, color 0.15s ease;
+    }
+    .row-icon-btn:hover, .row-icon-btn:focus { background: #e9ecef; color: #000; }
+    .row-icon-btn.is-off { opacity: 0.35; pointer-events: none; }
+    .btn-invite.btn-invite-valentin { color: #be185d; }
+    .btn-invite.btn-invite-valentin:hover, .btn-invite.btn-invite-valentin:focus { background: #fdf2f8; border-color: #f472b6; color: #9d174d; }
+
     .hotel-row-card.is-hidden {
       display: none !important;
     }
@@ -616,11 +640,22 @@ try {
       flex: 0 0 auto !important;
     }
 
+    /* Bouton « offre » : pastille ronde vide, contour vert fin, icône verte */
+    .btn-publier-offre, .btn.btn-publier-offre {
+      width: 26px; height: 26px; min-width: 26px !important;
+      border-radius: 50% !important; padding: 0 !important;
+      background: #ffffff !important; border: 1px solid #198754 !important; color: #198754 !important;
+      font-size: 0.78rem; letter-spacing: 0;
+    }
+    /* Icônes de la ligne : un peu plus petites pour tenir sur une ligne */
+    .hotel-actions { gap: 0.22rem; }
+    .row-icon-btn, .btn-invite { width: 26px !important; height: 26px !important; font-size: 0.75rem !important; border-radius: 0.4rem; }
+    .btn-invite { font-size: 0.75rem !important; }
     .btn-publier-offre:hover,
     .btn-publier-offre:focus {
-      background-color: #157347;
-      border-color: #146c43;
-      color: #ffffff;
+      background: #e8f5ee !important;
+      border-color: #146c43 !important;
+      color: #146c43 !important;
     }
 
     .modal-hotel-address {
@@ -905,12 +940,37 @@ try {
             <div class="hotel-line-2"><?= htmlspecialchars($addr, ENT_QUOTES, 'UTF-8') ?></div>
           </div>
 
-          <?php if (!empty($isAdmin)): ?>
-            <button type="button" class="btn-invite btn-open-inviter" title="Créer le lien d'invitation Saint-Sylvestre"
-                    aria-label="Inviter cet hôtel"
+          <?php
+            $tel      = trim((string) ($h['telephone'] ?? ''));
+            $email    = trim((string) ($h['email'] ?? ''));
+            $telLink  = $tel !== '' ? 'tel:' . preg_replace('/[^0-9+]/', '', $tel) : '';
+            $mailLink = $email !== '' ? 'mailto:' . $email : '';
+          ?>
+          <div class="hotel-actions">
+            <?php if (!empty($isAdmin)): ?>
+              <button type="button" class="btn-invite btn-open-inviter" title="Lien d'invitation Saint-Sylvestre"
+                      aria-label="Inviter cet hôtel (Saint-Sylvestre)" data-occ="31-12"
+                      data-hotel-id="<?= $hid ?>"
+                      data-hotel-nom="<?= htmlspecialchars($nom, ENT_QUOTES, 'UTF-8') ?>"><i class="bi bi-send"></i></button>
+              <button type="button" class="btn-invite btn-invite-valentin btn-open-inviter" title="Lien d'invitation Saint-Valentin"
+                      aria-label="Inviter cet hôtel (Saint-Valentin)" data-occ="14-02"
+                      data-hotel-id="<?= $hid ?>"
+                      data-hotel-nom="<?= htmlspecialchars($nom, ENT_QUOTES, 'UTF-8') ?>"><i class="bi bi-heart"></i></button>
+            <?php endif; ?>
+
+            <button type="button" class="row-icon-btn js-share-row" title="Partager (image)"
+                    data-hotel-nom="<?= htmlspecialchars($nom, ENT_QUOTES, 'UTF-8') ?>"
+                    data-hotel-etoiles="<?= $etoiles ?>"
+                    data-hotel-adresse="<?= htmlspecialchars($addr, ENT_QUOTES, 'UTF-8') ?>"
                     data-hotel-id="<?= $hid ?>"
-                    data-hotel-nom="<?= htmlspecialchars($nom, ENT_QUOTES, 'UTF-8') ?>"><i class="bi bi-send"></i></button>
-          <?php endif; ?>
+                    data-hotel-sharelink="<?= htmlspecialchars($shareBase . '/h-' . $hid, ENT_QUOTES, 'UTF-8') ?>"
+                    data-hotel-tel="<?= htmlspecialchars($telLink, ENT_QUOTES, 'UTF-8') ?>"
+                    data-hotel-mail="<?= htmlspecialchars($mailLink, ENT_QUOTES, 'UTF-8') ?>"><i class="bi bi-share"></i></button>
+            <a href="<?= $telLink !== '' ? htmlspecialchars($telLink, ENT_QUOTES, 'UTF-8') : '#' ?>"
+               class="row-icon-btn <?= $telLink === '' ? 'is-off' : '' ?>" title="Appeler"><i class="bi bi-telephone"></i></a>
+            <a href="<?= $mailLink !== '' ? htmlspecialchars($mailLink, ENT_QUOTES, 'UTF-8') : '#' ?>"
+               class="row-icon-btn <?= $mailLink === '' ? 'is-off' : '' ?>" title="Envoyer un e-mail"><i class="bi bi-envelope"></i></a>
+            <a href="ask.php?h=<?= $hid ?>" class="row-icon-btn" title="Demander une chambre pour une date"><i class="bi bi-calendar-check"></i></a>
 
           <button
             type="button"
@@ -920,7 +980,8 @@ try {
             data-hotel-etoiles="<?= $etoiles ?>"
             data-hotel-adresse="<?= htmlspecialchars($addr, ENT_QUOTES, 'UTF-8') ?>"
             data-hotel-offres="<?= htmlspecialchars(json_encode($offresParHotel[$hid] ?? [], JSON_UNESCAPED_UNICODE | JSON_UNESCAPED_SLASHES), ENT_QUOTES, 'UTF-8') ?>"
-          >publier une offre</button>
+            title="Publier une offre" aria-label="Publier une offre"><i class="bi bi-tag"></i></button>
+          </div>
         </div>
       <?php endforeach; ?>
       <div id="noSearchResults" class="bg-white rounded-3 p-4 text-center text-muted shadow-sm d-none">
@@ -1014,7 +1075,7 @@ try {
       <div class="modal-content">
         <div class="modal-header align-items-start">
           <div>
-            <h5 class="modal-title mb-0" id="modalInviterLabel">Lien pour l'hôtel</h5>
+            <h5 class="modal-title mb-0" id="modalInviterLabel">Lien Saint-Sylvestre pour l'hôtel</h5>
             <div class="modal-hotel-nom" id="invHotelNom"></div>
             <div class="modal-hotel-address" id="invHotelVille"></div>
           </div>
@@ -1036,10 +1097,40 @@ try {
       </div>
     </div>
   </div>
+
+  <!-- Modale d'invitation Saint-Valentin : lien personnel + message prêt à envoyer -->
+  <div class="modal fade" id="modalInviterV" tabindex="-1" aria-labelledby="modalInviterLabelV" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+      <div class="modal-content">
+        <div class="modal-header align-items-start">
+          <div>
+            <h5 class="modal-title mb-0" id="modalInviterLabelV">Lien Saint-Valentin pour l'hôtel</h5>
+            <div class="modal-hotel-nom" id="invHotelNomV"></div>
+            <div class="modal-hotel-address" id="invHotelVilleV"></div>
+          </div>
+          <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Fermer"></button>
+        </div>
+        <div class="modal-body">
+          <div id="invErreurV" class="alert alert-danger py-2 small d-none"></div>
+          <div id="invChargementV" class="text-muted small">Création du lien…</div>
+          <div id="invContenuV" class="d-none">
+            <label class="form-label small mb-1">Lien personnel (valable jusqu'au 14 février <?= (int) substr(lavacheDatesSpeciales()['14-02']['date'], 0, 4) ?>)</label>
+            <div class="input-group input-group-sm mb-3">
+              <input type="text" class="form-control lien-box" id="invLienV" readonly>
+              <button class="btn btn-success" type="button" id="invCopierLienV"><i class="bi bi-clipboard"></i> Copier</button>
+            </div>
+            <a class="btn btn-sm btn-outline-secondary" id="invOuvrirV" href="#" target="_blank" rel="noopener"><i class="bi bi-box-arrow-up-right"></i> Ouvrir la page</a>
+            <div class="form-text mt-2">Ne partagez ce lien qu'avec l'hôtel concerné. Chaque clic crée un nouveau lien.</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
   <?php endif; ?>
 
   <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
   <script src="lavache-recherche.js"></script>
+  <script src="lavache-partage.js"></script>
   <script>
     function syncLavacheNavHeight() {
       const nav = document.getElementById('lavacheMainNavbar');
@@ -1263,12 +1354,37 @@ try {
 
     refreshAdsLayout();
 
+
+    // Partage = image de la modale, comme sur index.php (lavache-partage.js)
+    document.querySelectorAll('.js-share-row').forEach(function (b) {
+      b.addEventListener('click', function (e) {
+        e.preventDefault();
+        const url = b.getAttribute('data-hotel-sharelink') || '';
+        if (typeof window.lavachePartagerImage === 'function') {
+          window.lavachePartagerImage({
+            hotel: b.getAttribute('data-hotel-nom') || '',
+            etoiles: parseInt(b.getAttribute('data-hotel-etoiles') || '0', 10),
+            addr: b.getAttribute('data-hotel-adresse') || '',
+            type: '', price: '', code: '',
+            codeLibre: 'Code LaVache ' + (b.getAttribute('data-hotel-id') || ''),
+            info: '',
+            url: url,
+            tel: (b.getAttribute('data-hotel-tel') || '') !== '',
+            mail: (b.getAttribute('data-hotel-mail') || '') !== ''
+          });
+        } else if (navigator.share) {
+          navigator.share({ title: b.getAttribute('data-hotel-nom') || '', url: url }).catch(function () {});
+        }
+      });
+    });
+
     // ----- Invitation Saint-Sylvestre (admin) -----
-    (function () {
-      const modalEl = document.getElementById('modalInviter');
+    [['', '31-12'], ['V', '14-02']].forEach(function (cfg) {
+      const sfx = cfg[0], occ = cfg[1];
+      const modalEl = document.getElementById('modalInviter' + sfx);
       if (!modalEl) return;
       const csrf = <?= json_encode($_SESSION['csrf_token']) ?>;
-      const $ = id => document.getElementById(id);
+      const $ = id => document.getElementById(id + sfx);
       let etat = null;
 
       function copier(texte, btn) {
@@ -1279,7 +1395,7 @@ try {
         ta.remove(); fin();
       }
 
-      document.querySelectorAll('.btn-open-inviter').forEach(function (btn) {
+      document.querySelectorAll('.btn-open-inviter[data-occ="' + occ + '"]').forEach(function (btn) {
         btn.addEventListener('click', function () {
           $('invHotelNom').textContent = btn.getAttribute('data-hotel-nom') || '';
           $('invHotelVille').textContent = '';
@@ -1293,6 +1409,7 @@ try {
           fd.append('action', 'creer_invitation');
           fd.append('csrf_token', csrf);
           fd.append('hotel_id', btn.getAttribute('data-hotel-id') || '');
+          fd.append('d', occ);
           fetch('hotels.php', { method: 'POST', body: fd, credentials: 'same-origin' })
             .then(r => r.json().catch(() => ({ ok: false, message: 'Réponse inattendue du serveur.' })))
             .then(function (d) {
@@ -1317,7 +1434,7 @@ try {
       });
 
       $('invCopierLien').addEventListener('click', function () { if (etat) copier(etat.lien, this); });
-    })();
+    });
   </script>
 </body>
 </html>

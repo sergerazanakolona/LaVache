@@ -100,7 +100,13 @@ if ($hotel && !$injoignable && !$opposition && $_SERVER['REQUEST_METHOD'] === 'P
                 . "Ce lien est personnel et valable jusqu'à la date demandée.\n\n"
                 . "LaVache - offres d'hôtels de dernière minute (https://lavache.app)\n"
                 . "Vous ne souhaitez plus recevoir ces demandes ? Cliquez sur « Ne plus recevoir de demandes » en bas de la page ci-dessus.\n";
-            $envoye = lavacheEnvoyerMail(trim((string) $hotel['email']), 'Demande de chambre pour le ' . $dateFr . ' - LaVache', $corps);
+            $lignesMail = [['Hôtel', $hotel['nom']], ['Nuit du', $dateFr]];
+            if ($v['message'] !== '') { $lignesMail[] = ['Message du voyageur', $v['message']]; }
+            $html = lavacheMailHtml('Un voyageur demande une chambre',
+                'Un voyageur a utilisé lavache.app pour demander si votre hôtel a une chambre. Répondez en un clic (oui avec un tarif, ou non) :', $lignesMail,
+                'Répondre à la demande', $lienReponse,
+                'LaVache est un site d\'offres d\'hôtels de dernière minute (lavache.app). Le voyageur ne connaît pas votre adresse : LaVache lui transmet votre réponse. Ce lien est personnel et valable jusqu\'à la date demandée. Pour ne plus recevoir ces demandes, utilisez « Ne plus recevoir de demandes » en bas de la page de réponse.');
+            $envoye = lavacheEnvoyerMailHtml(trim((string) $hotel['email']), 'Demande de chambre pour le ' . $dateFr . ' - LaVache', $corps, $html);
             if (!$envoye) {
                 error_log('ask.php : email non envoyé pour la demande hôtel ' . $hotelId);
             }
@@ -147,7 +153,7 @@ if ($hotel && !$injoignable && !$opposition && $_SERVER['REQUEST_METHOD'] === 'P
       box-shadow:0 6px 24px rgba(15,23,42,.10);
     }
     .accueil { text-align:center; padding:1.6rem 1.2rem 1.1rem; }
-    .accueil .titre { font-style:italic; font-size:2.1rem; line-height:1.1; margin:0 0 .5rem; }
+    .accueil .titre { font-style:italic; font-size:clamp(1.05rem, 6vw, 2.1rem); line-height:1.1; margin:0 0 .5rem; white-space:nowrap; }
     .accueil .hotel-nom { font-size:1.25rem; letter-spacing:.14em; text-transform:uppercase; margin:0; }
     .accueil .etoiles { color:#d9822b; letter-spacing:.1em; font-size:1rem; margin-top:.15rem; }
     .accueil .hotel-adr { font-size:.78rem; letter-spacing:.16em; text-transform:uppercase; color:#6b7280; margin:.4rem 0 0; }
@@ -162,7 +168,6 @@ if ($hotel && !$injoignable && !$opposition && $_SERVER['REQUEST_METHOD'] === 'P
     .piege { position:absolute; left:-9999px; height:0; overflow:hidden; }
     .pied { max-width:540px; margin:.8rem auto 0; text-align:center; font-size:.72rem; color:#6b7280; }
     @media (max-width:576px) {
-      .accueil .titre { font-size:1.8rem; }
       .accueil .hotel-nom { font-size:1.05rem; letter-spacing:.1em; }
       .accueil .texte { font-size:1.02rem; }
     }
@@ -217,7 +222,7 @@ if ($hotel && !$injoignable && !$opposition && $_SERVER['REQUEST_METHOD'] === 'P
     </div>
   <?php else: ?>
     <div class="accueil">
-      <h1 class="serif titre" data-fr="Avez-vous une chambre ?" data-en="Do you have a room?">Avez-vous une chambre ?</h1>
+      <h1 class="serif titre" data-fr="Avez-vous une disponibilité ?" data-en="Do you have an availability?">Avez-vous une disponibilité ?</h1>
       <p class="hotel-nom serif"><?= $h($hotel['nom']) ?></p>
       <?php if ((int) $hotel['etoiles'] > 0): ?><div class="etoiles"><?= str_repeat('★', (int) $hotel['etoiles']) ?></div><?php endif; ?>
       <?php $adr = trim($hotel['code_postal'] . ' ' . $hotel['ville']); if ($adr !== ''): ?><p class="hotel-adr"><?= $h($adr) ?></p><?php endif; ?>

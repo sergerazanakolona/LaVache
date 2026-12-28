@@ -49,7 +49,17 @@ if (empty($_SESSION['csrf_token'])) {
 }
 
 $typesChambre = ['Simple', 'Double', 'Triple', 'Familliale', 'Suite'];
-$sylvestre = lavacheDatesSpeciales()['31-12']['date'];
+// Occasion : 31-12 (Saint-Sylvestre, défaut) ou 14-02 (Saint-Valentin), choisie par le lien (?d=14-02)
+$occasions = [
+    '31-12' => ['fr' => 'Saint-Sylvestre', 'en' => "New Year's Eve", 'titre' => 'Saint-Sylvestre'],
+    '14-02' => ['fr' => 'Saint-Valentin', 'en' => "Valentine's Day", 'titre' => 'Saint-Valentin'],
+];
+$occCode = (string) ($_POST['d'] ?? $_GET['d'] ?? '31-12');
+if (!isset($occasions[$occCode])) {
+    $occCode = '31-12';
+}
+$occ = $occasions[$occCode];
+$sylvestre = lavacheDatesSpeciales()[$occCode]['date'];
 $hotelId = (int) $hotel['id'];
 
 $error = '';
@@ -121,7 +131,7 @@ $dateLongue = (int) $dSyl->format('j') . ' ' . $moisFr[(int) $dSyl->format('n')]
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta name="robots" content="noindex, nofollow">
-  <title>Votre offre Saint-Sylvestre - LaVache</title>
+  <title>Votre offre <?= $h($occ['titre']) ?> - LaVache</title>
   <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
   <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap-icons@1.11.3/font/bootstrap-icons.min.css">
   <style>
@@ -140,6 +150,9 @@ $dateLongue = (int) $dSyl->format('j') . ' ' . $moisFr[(int) $dSyl->format('n')]
 
     .lang-centre { margin:.6rem 0 0; }
     .lang-inline { margin-left:.6rem; white-space:nowrap; vertical-align:middle; }
+    .carte { position:relative; }
+    .lang-coin { position:absolute; top:.45rem; right:.55rem; margin:0; }
+    .avec-coin .accueil { padding-top:1.7rem; }
     .lang-inline .lang button { padding:.08rem .4rem; font-size:.62rem; letter-spacing:.08em; }
     .barre-haut { padding:.7rem .8rem 0; display:grid; grid-template-columns:1fr auto; align-items:center; }
     .barre-haut .lang { justify-self:end; }
@@ -232,7 +245,7 @@ $dateLongue = (int) $dSyl->format('j') . ' ' . $moisFr[(int) $dSyl->format('n')]
       <p class="hotel-adr"><?= $h(trim($v['adresse'] . (trim($v['code_postal'] . ' ' . $v['ville']) !== '' ? ' · ' . trim($v['code_postal'] . ' ' . $v['ville']) : ''))) ?></p>
       <hr class="filet">
       <p class="texte serif">
-        <span data-fr="Publiez votre " data-en="Publish your ">Publiez votre </span><span class="nav-live-sub" style="font-size:inherit;font-family:system-ui,-apple-system,&quot;Segoe UI&quot;,Roboto,sans-serif" data-fr="offre Saint-Sylvestre" data-en="New Year's Eve offer">offre Saint-Sylvestre</span><span data-fr=". Vérifiez les détails de votre hôtel (corrigez-les si besoin), puis saisissez votre offre. Elle est valable jusqu'à minuit le " data-en=". Check your hotel details (edit them if needed), then enter your offer. It is valid until midnight on ">. Vérifiez les détails de votre hôtel (corrigez-les si besoin), puis saisissez votre offre. Elle est valable jusqu'à minuit le </span><span class="dl"><?= $h($dateLongue) ?></span>.
+        <span data-fr="Publiez votre " data-en="Publish your ">Publiez votre </span><span class="nav-live-sub" style="font-size:inherit;font-family:system-ui,-apple-system,&quot;Segoe UI&quot;,Roboto,sans-serif" data-fr="offre <?= $h($occ['fr']) ?>" data-en="<?= $h($occ['en']) ?> offer">offre <?= $h($occ['fr']) ?></span><span data-fr=". Vérifiez les détails de votre hôtel (corrigez-les si besoin), puis saisissez votre offre. Elle est valable jusqu'à minuit le " data-en=". Check your hotel details (edit them if needed), then enter your offer. It is valid until midnight on ">. Vérifiez les détails de votre hôtel (corrigez-les si besoin), puis saisissez votre offre. Elle est valable jusqu'à minuit le </span><span class="dl"><?= $h($dateLongue) ?></span>.
       </p>
     </div>
 
@@ -241,6 +254,7 @@ $dateLongue = (int) $dSyl->format('j') . ' ' . $moisFr[(int) $dSyl->format('n')]
 
     <form method="POST" autocomplete="off">
       <input type="hidden" name="csrf_token" value="<?= $h($_SESSION['csrf_token']) ?>">
+      <input type="hidden" name="d" value="<?= $h($occCode) ?>">
       <input type="hidden" name="t" value="<?= $h($token) ?>">
 
       <div class="bloc-offre">
@@ -364,13 +378,20 @@ $dateLongue = (int) $dSyl->format('j') . ' ' . $moisFr[(int) $dSyl->format('n')]
   }
   horloge();
 
-  // FR/EN : après les étoiles si la place le permet, sinon après l'adresse (jamais de ligne en plus)
+  // FR/EN : après les étoiles si la place le permet, sinon après l'adresse,
+  // sinon dans le coin haut-droit de la carte : jamais de ligne en plus
   function placeLang() {
-    var box = document.querySelector('.lang-inline'), nom = document.querySelector('.accueil .hotel-nom'), adr = document.querySelector('.accueil .hotel-adr');
+    var box = document.querySelector('.lang-inline'), nom = document.querySelector('.accueil .hotel-nom'), adr = document.querySelector('.accueil .hotel-adr'), carte = document.querySelector('.carte');
     if (!box || !nom || !adr) return;
-    nom.appendChild(box);
-    var lh = parseFloat(getComputedStyle(nom).lineHeight) || 24;
-    if (nom.offsetHeight > lh * 1.6) { adr.appendChild(box); }
+    function haut(el) { return el.getBoundingClientRect().height; }
+    box.classList.remove('lang-coin'); carte.classList.remove('avec-coin');
+    box.remove(); var hNom0 = haut(nom), hAdr0 = haut(adr);
+    nom.appendChild(box); var nNom = haut(nom); box.remove();
+    adr.appendChild(box); var nAdr = haut(adr); box.remove();
+    var nNomSans = hNom0, nAdrSans = hAdr0;
+    if (nNom - nNomSans < 3) { nom.appendChild(box); }
+    else if (nAdr - nAdrSans < 3) { adr.appendChild(box); }
+    else { carte.appendChild(box); box.classList.add('lang-coin'); carte.classList.add('avec-coin'); }
   }
   placeLang();
   window.addEventListener('resize', placeLang);
