@@ -708,14 +708,14 @@ $shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' :
     }
     .btn-contact:hover, .btn-contact:focus { background: #e8f5ee; color: #146c43; }
     /* Présentation (page d'accueil sans offre) */
-    .empty.empty-pres { padding-top: 0.5rem; }
+    .empty.empty-pres { padding: 0.5rem 0.3rem 2rem; }
     .pres { position: relative; font-family: "Playfair Display", Georgia, "Times New Roman", serif; color: #2b2b2b; text-align: center; padding: 0 0.4rem 0.4rem; }
     .pres-t { position: relative; display: inline-block; }
     .pres-sw { position: absolute; left: 100%; top: 50%; transform: translateY(-50%); margin-left: 0.7rem; border: 1px solid #d8d2c6; border-radius: 0.2rem; background: transparent; color: #8a8478; padding: 0.1rem 0.6rem; font-family: Georgia, "Times New Roman", serif; font-size: 0.7rem; font-style: normal; font-weight: 400; letter-spacing: 0.15em; line-height: 1.4; cursor: pointer; }
     .pres-sw:hover, .pres-sw:focus { background: #ece7dc; color: #111; }
     .pres-bienvenue { font-style: italic; font-weight: 600; font-size: 1.5rem; margin-top: 0.2rem; }
     .pres-nom { font-size: 1.35rem; letter-spacing: 0.2em; font-variant: small-caps; margin: 0.5rem 0 0.2rem; }
-    .pres-tag { font-size: 0.6rem; letter-spacing: 0.2em; text-transform: uppercase; color: #6b7280; }
+    .pres-tag { font-size: min(0.6rem, 2.5vw); letter-spacing: 0.12em; text-transform: uppercase; color: #6b7280; white-space: nowrap; }
     .pres-trait { width: 3.2rem; height: 0; border-top: 1.5px solid #2b2b2b; margin: 0.9rem auto; }
     .pres-trait-fin { width: 6rem; border-top: 1px solid #d8d2c6; margin: 1.1rem auto; }
     .pres p { font-size: 0.9rem; line-height: 1.6; margin: 0 auto; max-width: 30rem; }
