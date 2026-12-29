@@ -289,34 +289,36 @@ $shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' :
       display: none !important;
     }
 
-    /* Pastilles de filtre (même style que admin-publier-offre.php) */
+    /* Pastilles de date : même forme que hotels-offres.php */
     .filter-pills {
       display: flex;
-      flex-wrap: wrap;
+      flex-wrap: nowrap;
       gap: 0.4rem;
       align-items: center;
-      margin: 0;
+      margin: 0 0 0.6rem;
+      overflow-x: auto;
+      scrollbar-width: none;
     }
+    .filter-pills::-webkit-scrollbar { display: none; }
     .filter-pill {
-      border: 0;
-      background: #f3eadb;
-      color: #000000;
-      border-radius: 4px;
-      padding: 0.18rem 0.55rem;
-      font-size: 0.98rem;
+      flex: 0 0 auto;
+      white-space: nowrap;
+      padding: 0.25rem 0.8rem;
+      border-radius: 999px;
+      border: 1px solid #cbd5e1;
+      background: #ffffff;
+      color: #374151;
+      font-size: 0.82rem;
       text-decoration: none;
       cursor: pointer;
-      transition: background 0.15s ease;
     }
-    .filter-pill:hover {
-      background: #eadfca;
-      color: #000000;
+    @media (max-width: 380px) {
+      .filter-pills { gap: 0.2rem !important; }
+      .filter-pill { padding: 0.2rem 0.36rem !important; font-size: 0.68rem !important; }
+      .nav-mini-calendar-link { padding: 0.2rem 0.34rem !important; }
     }
-    .filter-pill.active {
-      background: #8fe0a8;
-      color: #000000;
-      font-weight: 400;
-    }
+    .filter-pill:hover { background: #f1f5f9; color: #374151; }
+    .filter-pill.active { background: #198754; border-color: #198754; color: #ffffff; }
 
     /* Bandeau d'information en bas de la barre de navigation */
     .navbar.lavache-navbar .nav-notice {
@@ -427,38 +429,20 @@ $shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' :
     }
 
     .nav-mini-calendar-link {
+      flex: 0 0 auto;
       display: inline-flex;
       align-items: center;
       justify-content: center;
-      color: #3e2a1c;
-      background: #f3eadb;
-      border-radius: 4px;
-      font-size: 0.88rem;
-      line-height: 1;
-      padding: 0.1rem 0.45rem;
+      padding: 0.25rem 0.6rem;
+      border-radius: 999px;
+      border: 1px solid #198754;
+      background: #ffffff;
+      color: #198754;
       text-decoration: none;
-      flex-shrink: 0;
-      transition: background 0.15s ease;
+      line-height: 1;
     }
-
-    .nav-mini-calendar-link .cal-svg {
-      display: block;
-      width: 1.45rem;
-      height: 1.6rem;
-    }
-
-    .nav-mini-calendar-link:hover {
-      background: #eadfca;
-      color: #3e2a1c;
-    }
-
-    .nav-mini-calendar-link:active,
-    .nav-mini-calendar-link:focus,
-    .nav-mini-calendar-link.active {
-      background: #8fe0a8;
-      color: #000000;
-      outline: none;
-    }
+    .nav-mini-calendar-link:hover,
+    .nav-mini-calendar-link:focus { background: #198754; color: #ffffff; outline: none; }
 
     .lavache-nav-right {
       margin-left: auto;
@@ -902,14 +886,11 @@ $shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' :
       .nav-live-date {
         font-size: 0.7rem;
       }
-      .nav-mini-calendar-link .cal-svg {
-        width: 1.25rem;
-        height: 1.4rem;
-      }
       /* 3 pastilles + calendrier sur une seule ligne (police inchangée : seules les marges se resserrent) */
-      .filter-pills { gap: 0.3rem; }
-      .filter-pill { padding: 0.18rem 0.38rem; }
-      .nav-mini-calendar-link { padding: 0.1rem 0.35rem; }
+      .filter-pills { gap: 0.25rem; }
+      .filter-pill { padding: 0.2rem 0.45rem; font-size: 0.72rem; }
+      .nav-mini-calendar-link { padding: 0.2rem 0.4rem; }
+      .nav-mini-calendar-link .bi { font-size: 0.85rem !important; }
       .filter-search {
         width: 82px;
         font-size: 0.74rem;
@@ -1045,19 +1026,12 @@ $shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' :
           return 'index.php' . ($p ? '?' . http_build_query($p) : '');
       };
     ?>
-    <div class="filter-pills" role="group" aria-label="Filtrer par date d'offre">
-      <a class="filter-pill<?= $codeDate === '' ? ' active' : '' ?>"
-         href="<?= htmlspecialchars($pillQuery(''), ENT_QUOTES, 'UTF-8') ?>"
-         aria-pressed="<?= $codeDate === '' ? 'true' : 'false' ?>">Today's</a>
-      <?php foreach ($datesSpeciales as $code => $ds): ?>
-        <?php $actif = ($codeDate === $code); ?>
-        <a class="filter-pill<?= $actif ? ' active' : '' ?>"
-           href="hotels-offres.php?d=<?= htmlspecialchars($code, ENT_QUOTES, 'UTF-8') ?>"
-           <?= $actif ? 'aria-pressed="true"' : 'aria-pressed="false"' ?>><?= htmlspecialchars(['31-12' => 'Saint Sylvestre', '14-02' => 'Saint Valentin'][$code] ?? $ds['label'], ENT_QUOTES, 'UTF-8') ?></a>
-      <?php endforeach; ?>
-      <a href="contact.php" class="nav-mini-calendar-link" data-bs-toggle="modal" data-bs-target="#modalContact"
-         title="Nous contacter" aria-label="Nous contacter">
-        <i class="bi bi-chat-dots" style="font-size:1.25rem;line-height:1.4rem;"></i>
+    <div class="filter-pills" role="group" aria-label="Offres par date">
+      <a class="filter-pill" href="hotels-offres.php">Aujourd'hui</a>
+      <a class="filter-pill" href="hotels-offres.php?d=31-12">Saint Sylvestre</a>
+      <a class="filter-pill" href="hotels-offres.php?d=14-02">Saint Valentin</a>
+      <a href="contact.php" class="nav-mini-calendar-link" title="Nous contacter" aria-label="Nous contacter">
+        <i class="bi bi-chat-dots" style="font-size:1rem;"></i>
       </a>
     </div>
     <div id="offersList">
