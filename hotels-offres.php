@@ -100,7 +100,6 @@ function hoTxt(string $s): string
     .pill.on { background:#198754; border-color:#198754; color:#fff; }
     .search { width:100%; border:1px solid #dee2e6; border-radius:.55rem; padding:.45rem .7rem; font-size:.9rem; margin-bottom:.6rem; background:#fff; }
     .search:focus { outline:none; border-color:#198754; }
-    .intro { font-size:.85rem; color:#4b5563; margin:.1rem 0 .6rem; }
     .card-h { background:#fff; border:1px solid #e5e7eb; border-radius:.65rem; padding:.65rem .85rem; margin-bottom:.12rem;
               display:flex; align-items:center; justify-content:space-between; gap:.6rem; box-shadow:0 1px 2px rgba(0,0,0,.03); }
     .card-h.is-hidden { display:none !important; }
@@ -152,7 +151,6 @@ function hoTxt(string $s): string
     <?php if (empty($hotels)): ?>
       <div class="alert alert-info">Aucun hôtel disponible pour le moment.</div>
     <?php else: ?>
-      <p class="intro"><?= (int) $nbOffres ?> offre<?= $nbOffres > 1 ? 's' : '' ?> publiée<?= $nbOffres > 1 ? 's' : '' ?> sur <?= count($hotels) ?> hôtels. Valables jusqu'à minuit.</p>
       <input type="search" class="search" id="q" placeholder="Hôtel, ville, code postal…" autocomplete="off">
 
       <?php foreach ($hotels as $h): ?>
