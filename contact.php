@@ -86,7 +86,7 @@ if ($_SERVER['REQUEST_METHOD'] === 'GET') {
 <div class="container px-2 py-3">
   <div class="carte">
     <div class="entete">
-      <a href="index.php"><img src="vache.png" alt=""></a>
+      <a href="hotels-offres.php"><img src="vache.png" alt=""></a>
       <div style="line-height:1.25">
         <div class="d-flex align-items-center"><span style="font-weight:600;font-size:1.05rem" data-fr="Nous contacter" data-en="Contact us">Nous contacter</span><button type="button" class="lang-chip" id="langBtn" title="English version">.eng&gt;</button></div>
         <span class="nav-live-date" id="navDateLine">&nbsp;</span>
