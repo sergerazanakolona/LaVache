@@ -8,7 +8,7 @@ if (!headers_sent()) {
 
 // Vache + son d'ouverture (vache.png plein écran + vache.mp3) : true = activés, false = désactivés.
 // Les fichiers vache.png et vache.mp3 et tout le code restent en place : il suffit de remettre true pour les réactiver.
-$splashActif = false;
+$splashActif = true;
 // =============================================
 // index.php
 // Splash vache.png + vache.mp3 (synchronisés)
@@ -709,6 +709,8 @@ $shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' :
       border: 1px solid #198754; border-radius: 0.6rem; color: #146c43; background: #f3faf6;
       font-weight: 600; line-height: 1.35;
     }
+    .lang-chip { margin-left: .5cm; border: 0; border-radius: .3rem; padding: .05rem .45rem; background: #efe9dc; color: #7a4a2b; font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: .8rem; font-weight: 400; line-height: 1.4; cursor: pointer; vertical-align: middle; }
+    .lang-chip:hover, .lang-chip:focus { background: #e6dcc7; }
     .deco-vert { display: inline-block; margin: 0.1rem 0 0.2rem; }
     .lang-contact { display: inline-flex; border: 1px solid #cfd6de; border-radius: 0.35rem; overflow: hidden; }
     .lang-contact button { border: 0; background: transparent; padding: 0.12rem 0.45rem; line-height: 1.2; font-size: 0.7rem; letter-spacing: 0.1em; color: #6b7280; }
@@ -1050,12 +1052,12 @@ $shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' :
       <?php foreach ($datesSpeciales as $code => $ds): ?>
         <?php $actif = ($codeDate === $code); ?>
         <a class="filter-pill<?= $actif ? ' active' : '' ?>"
-           href="<?= htmlspecialchars($pillQuery($actif ? '' : $code), ENT_QUOTES, 'UTF-8') ?>"
+           href="hotels-offres.php?d=<?= htmlspecialchars($code, ENT_QUOTES, 'UTF-8') ?>"
            <?= $actif ? 'aria-pressed="true"' : 'aria-pressed="false"' ?>><?= htmlspecialchars(['31-12' => 'Saint Sylvestre', '14-02' => 'Saint Valentin'][$code] ?? $ds['label'], ENT_QUOTES, 'UTF-8') ?></a>
       <?php endforeach; ?>
-      <a href="plus-hotels-rooms.php" class="nav-mini-calendar-link" onclick="this.classList.add('active')"
-         title="Autres Dates et Hôtels" aria-label="Autres Dates et Hôtels">
-        <svg class="cal-svg" viewBox="0 0 100 110" aria-hidden="true" focusable="false"><rect x="8" y="16" width="84" height="90" rx="10" fill="#ffffff" fill-opacity="0.6"/><path d="M8 38V26a10 10 0 0 1 10-10h64a10 10 0 0 1 10 10v12z" fill="currentColor"/><g fill="currentColor"><rect x="22" y="4" width="10" height="20" rx="5"/><rect x="68" y="4" width="10" height="20" rx="5"/></g><g fill="currentColor"><rect x="17.0" y="48.0" width="10" height="10" rx="1.5"/><rect x="31.5" y="48.0" width="10" height="10" rx="1.5"/><rect x="46.0" y="48.0" width="10" height="10" rx="1.5"/><rect x="60.5" y="48.0" width="10" height="10" rx="1.5"/><rect x="75.0" y="48.0" width="10" height="10" rx="1.5"/><rect x="17.0" y="62.5" width="10" height="10" rx="1.5"/><rect x="31.5" y="62.5" width="10" height="10" rx="1.5"/><rect x="46.0" y="62.5" width="10" height="10" rx="1.5"/><rect x="60.5" y="62.5" width="10" height="10" rx="1.5"/><rect x="75.0" y="62.5" width="10" height="10" rx="1.5"/><rect x="17.0" y="77.0" width="10" height="10" rx="1.5"/><rect x="31.5" y="77.0" width="10" height="10" rx="1.5"/><rect x="46.0" y="77.0" width="10" height="10" rx="1.5"/><rect x="60.5" y="77.0" width="10" height="10" rx="1.5"/><rect x="75.0" y="77.0" width="10" height="10" rx="1.5"/><rect x="17.0" y="91.5" width="10" height="10" rx="1.5"/><rect x="31.5" y="91.5" width="10" height="10" rx="1.5"/><rect x="46.0" y="91.5" width="10" height="10" rx="1.5"/><rect x="60.5" y="91.5" width="10" height="10" rx="1.5"/><rect x="75.0" y="91.5" width="10" height="10" rx="1.5"/></g></svg>
+      <a href="contact.php" class="nav-mini-calendar-link" data-bs-toggle="modal" data-bs-target="#modalContact"
+         title="Nous contacter" aria-label="Nous contacter">
+        <i class="bi bi-chat-dots" style="font-size:1.25rem;line-height:1.4rem;"></i>
       </a>
     </div>
     <div id="offersList">
@@ -1180,7 +1182,7 @@ $shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' :
           <div class="d-flex align-items-center gap-2" id="modalContactLabel">
             <img src="vache.png" alt="" style="width:40px;height:40px;border-radius:.6rem;object-fit:cover">
             <div class="lh-sm">
-              <div class="fw-semibold" style="font-size:1.05rem" data-fr="Nous contacter" data-en="Contact us">Nous contacter</div>
+              <div class="d-flex align-items-center"><span class="fw-semibold" style="font-size:1.05rem" data-fr="Nous contacter" data-en="Contact us">Nous contacter</span><button type="button" class="lang-chip" id="contactLangBtn" title="English version">.eng&gt;</button></div>
               <span class="nav-live-date" id="contactDate">&nbsp;</span>
             </div>
           </div>
@@ -1268,8 +1270,12 @@ $shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' :
       m.querySelectorAll('[data-fr]').forEach(function (e) { e.textContent = e.getAttribute('data-' + l); });
       m.querySelectorAll('[data-ph-fr]').forEach(function (e) { e.placeholder = e.getAttribute('data-ph-' + l); });
       document.getElementById('contactLang').value = l;
+      const chip = document.getElementById('contactLangBtn');
+      chip.textContent = l === 'fr' ? '.eng>' : '.fra>';
+      chip.title = l === 'fr' ? 'English version' : 'Version française';
       horlogeContact();
     }
+    document.getElementById('contactLangBtn').addEventListener('click', function () { setLangue(langue === 'fr' ? 'en' : 'fr'); });
     horlogeContact(); setInterval(horlogeContact, 1000);
     f.addEventListener('submit', function (e) {
       e.preventDefault();
