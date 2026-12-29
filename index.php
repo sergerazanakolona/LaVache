@@ -1033,7 +1033,6 @@ $shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' :
         <?php endif; ?>
       </div>
     </div>
-    <div class="nav-notice">Votre réservation est redirigée vers le site sécurisé de l'hôtel.</div>
   </nav>
 
   <div class="wrap">
