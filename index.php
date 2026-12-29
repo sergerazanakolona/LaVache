@@ -9,6 +9,9 @@ if (!headers_sent()) {
 // Vache + son d'ouverture (vache.png plein écran + vache.mp3) : true = activés, false = désactivés.
 // Les fichiers vache.png et vache.mp3 et tout le code restent en place : il suffit de remettre true pour les réactiver.
 $splashActif = true;
+
+// Recherche dans la barre du haut : true = affichée, false = masquée (le code reste en place, remettre true pour la réactiver).
+$rechercheActive = false;
 // =============================================
 // index.php
 // Splash vache.png + vache.mp3 (synchronisés)
@@ -999,6 +1002,7 @@ $shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' :
       </div>
 
       <div class="lavache-nav-right">
+        <?php if ($rechercheActive): ?>
         <form method="get" action="index.php" class="case-search" id="lavacheCaseSearch" role="search">
           <?php if ($codeDate !== ''): ?>
             <input type="hidden" name="d" value="<?= htmlspecialchars($codeDate, ENT_QUOTES, 'UTF-8') ?>">
@@ -1012,6 +1016,7 @@ $shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' :
             <i class="bi bi-play-fill"></i>
           </button>
         </form>
+        <?php endif; ?>
       </div>
     </div>
     <div class="nav-notice">Votre réservation est redirigée vers le site sécurisé de l'hôtel.</div>
