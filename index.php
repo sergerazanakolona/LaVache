@@ -707,6 +707,20 @@ $shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' :
       padding: 0.25rem 0.8rem; font-size: 0.88rem; font-weight: 600;
     }
     .btn-contact:hover, .btn-contact:focus { background: #e8f5ee; color: #146c43; }
+    /* Présentation (page d'accueil sans offre) */
+    .pres { position: relative; font-family: "Playfair Display", Georgia, "Times New Roman", serif; color: #2b2b2b; text-align: center; padding: 0.5rem 0.4rem 0.4rem; }
+    .pres-lang { position: absolute; top: 0; right: 0; display: inline-flex; border: 1px solid #d8d2c6; border-radius: 0.2rem; overflow: hidden; font-family: Georgia, serif; }
+    .pres-lang button { border: 0; background: transparent; padding: 0.1rem 0.6rem; font-size: 0.78rem; letter-spacing: 0.15em; color: #8a8478; }
+    .pres-lang button.on { background: #ece7dc; color: #111; font-weight: 700; }
+    .pres-bienvenue { font-style: italic; font-weight: 600; font-size: 1.7rem; margin-top: 1.4rem; }
+    .pres-nom { font-size: 1.55rem; letter-spacing: 0.32em; text-transform: uppercase; margin: 0.55rem 0 0.2rem; }
+    .pres-tag { font-size: 0.68rem; letter-spacing: 0.2em; text-transform: uppercase; color: #6b7280; }
+    .pres-trait { width: 3.2rem; height: 0; border-top: 1.5px solid #2b2b2b; margin: 0.9rem auto; }
+    .pres-trait-fin { width: 6rem; border-top: 1px solid #d8d2c6; margin: 1.1rem auto; }
+    .pres p { font-size: 1.02rem; line-height: 1.6; margin: 0 auto; max-width: 30rem; }
+    .pres-hot { font-size: 0.78rem; letter-spacing: 0.25em; text-transform: uppercase; color: #198754; font-weight: 700; margin-bottom: 0.5rem; }
+    .pres-fin { display: inline-block; font-style: italic; font-size: 1.05rem; color: #2b2b2b; text-decoration: none; border-bottom: 1px solid #198754; padding-bottom: 1px; }
+    .pres-fin:hover { color: #198754; }
     .empty-aide { margin-top: 1rem; font-size: 0.9rem; }
     .empty-lien { display: inline-block; margin-left: 0.25rem; color: #198754; font-weight: 600; text-decoration: none; border-bottom: 1px solid currentColor; }
 
@@ -1045,20 +1059,37 @@ $shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' :
           <?php if ($search !== ''): ?>
             Aucune offre ne correspond à « <?= htmlspecialchars($search, ENT_QUOTES, 'UTF-8') ?> ».
           <?php else: ?>
-            <?= $estAujourdhui ? 'Aucune offre disponible pour le moment.' : 'Aucune offre publiée pour cette date.' ?>
-            <?php if ((new DateTime('now', new DateTimeZone('Europe/Paris')))->format('Y-m-d') < '2027-01-01'): ?>
-              <div class="empty-avis">
-                Avant notre ouverture le 1er janvier 2027, publiez gratuitement vos offres pour la Saint-Sylvestre.
-                <div class="mt-2">
-                  <button type="button" class="btn-contact" data-bs-toggle="modal" data-bs-target="#modalContact">
-                    <i class="bi bi-envelope"></i> Nous contacter
-                  </button>
-                </div>
+            <?php $avantOuverture = ((new DateTime('now', new DateTimeZone('Europe/Paris')))->format('Y-m-d') < '2027-01-01'); ?>
+            <div class="pres" id="presentation">
+              <div class="pres-lang" role="group" aria-label="Langue">
+                <button type="button" class="on" data-l="fr">FR</button><button type="button" data-l="en">EN</button>
               </div>
-            <?php endif; ?>
-            <div class="empty-aide">
-              Vous cherchez une chambre ? Consultez nos hôtels et demandez une disponibilité.
-              <a href="plus-hotels-rooms.php" class="empty-lien">Voir les hôtels</a>
+
+              <div class="pres-txt" data-l="fr">
+                <div class="pres-bienvenue">Bienvenue</div>
+                <div class="pres-nom">LaVache</div>
+                <div class="pres-tag">Les offres de dernière minute des hôtels</div>
+                <div class="pres-trait"></div>
+                <p>Vous êtes ici sur un site qui réunit les offres de dernière minute des hôtels. Chaque offre est valable pour une nuit, jusqu'à minuit, et publiée directement par l'hôtel. Vous réservez ensuite sur le site officiel de l'établissement, sans intermédiaire. Pas d'offre pour votre date&nbsp;? Demandez une disponibilité en un clic.<?= $avantOuverture ? ' Ouverture officielle en janvier 2027.' : '' ?></p>
+                <div class="pres-trait pres-trait-fin"></div>
+                <div class="pres-hot">Hôteliers</div>
+                <p>Publiez votre offre en deux minutes. Une nuit, un tarif, valable jusqu'à minuit. Les clients réservent directement sur votre site&nbsp;: pas de compte à créer pour eux, pas de formulaire compliqué pour vous.<?= $avantOuverture ? ' Offre gratuite avant l\'ouverture.' : '' ?></p>
+                <div class="pres-trait pres-trait-fin"></div>
+                <a href="contact.php" class="pres-fin" data-bs-toggle="modal" data-bs-target="#modalContact">Notre équipe est à votre disposition.</a>
+              </div>
+
+              <div class="pres-txt d-none" data-l="en">
+                <div class="pres-bienvenue">Welcome</div>
+                <div class="pres-nom">LaVache</div>
+                <div class="pres-tag">Last-minute hotel offers</div>
+                <div class="pres-trait"></div>
+                <p>You are on a site that brings together last-minute hotel offers. Each offer is valid for one night, until midnight, and is published directly by the hotel. You then book on the hotel's official website, with no middleman. No offer for your date? Ask for availability in one click.<?= $avantOuverture ? ' Official opening in January 2027.' : '' ?></p>
+                <div class="pres-trait pres-trait-fin"></div>
+                <div class="pres-hot">Hoteliers</div>
+                <p>Publish your offer in two minutes. One night, one rate, valid until midnight. Guests book directly on your website: no account for them to create, no complicated form for you.<?= $avantOuverture ? ' Free offer before opening.' : '' ?></p>
+                <div class="pres-trait pres-trait-fin"></div>
+                <a href="contact.php" class="pres-fin" data-bs-toggle="modal" data-bs-target="#modalContact">Our team is at your service.</a>
+              </div>
             </div>
           <?php endif; ?>
         </div>
@@ -1589,6 +1620,20 @@ $shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' :
         visibleRows[i].insertAdjacentElement('afterend', createAdRow(n++));
       }
     }
+
+
+    // Présentation : bascule FR / EN
+    (function () {
+      const bloc = document.getElementById('presentation');
+      if (!bloc) return;
+      bloc.querySelectorAll('.pres-lang button').forEach(function (b) {
+        b.addEventListener('click', function () {
+          const l = b.getAttribute('data-l');
+          bloc.querySelectorAll('.pres-lang button').forEach(function (x) { x.classList.toggle('on', x === b); });
+          bloc.querySelectorAll('.pres-txt').forEach(function (t) { t.classList.toggle('d-none', t.getAttribute('data-l') !== l); });
+        });
+      });
+    })();
 
     // Recherche gérée côté serveur (FULLTEXT + LIKE).
     // On conserve uniquement la mise en page des pubs.
