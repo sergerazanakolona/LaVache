@@ -1062,8 +1062,8 @@ $shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' :
             <?php $avantOuverture = ((new DateTime('now', new DateTimeZone('Europe/Paris')))->format('Y-m-d') < '2027-01-01'); ?>
             <div class="pres" id="presentation">
               <div class="pres-txt" data-l="fr">
-                <div class="pres-bienvenue"><span class="pres-t">Bienvenue<button type="button" class="pres-sw" data-l="en" title="English">EN</button></span></div>
-                <div class="pres-nom">LaVache</div>
+                <div class="pres-bienvenue">Bienvenue</div>
+                <div class="pres-nom"><span class="pres-t">LaVache<button type="button" class="pres-sw" data-l="en" title="English">EN</button></span></div>
                 <div class="pres-tag">Les offres de dernière minute des hôtels</div>
                 <div class="pres-trait"></div>
                 <p>Vous êtes ici sur un site qui réunit les offres de dernière minute des hôtels. Chaque offre est valable pour une nuit, jusqu'à minuit, et publiée directement par l'hôtel. Vous réservez ensuite sur le site officiel de l'établissement, sans intermédiaire. Pas d'offre pour votre date&nbsp;? Demandez une disponibilité en un clic.<?= $avantOuverture ? ' Ouverture officielle en janvier 2027.' : '' ?></p>
@@ -1075,8 +1075,8 @@ $shareBase = (isset($_SERVER['HTTPS']) && $_SERVER['HTTPS'] === 'on' ? 'https' :
               </div>
 
               <div class="pres-txt d-none" data-l="en">
-                <div class="pres-bienvenue"><span class="pres-t">Welcome<button type="button" class="pres-sw" data-l="fr" title="Français">FR</button></span></div>
-                <div class="pres-nom">LaVache</div>
+                <div class="pres-bienvenue">Welcome</div>
+                <div class="pres-nom"><span class="pres-t">LaVache<button type="button" class="pres-sw" data-l="fr" title="Français">FR</button></span></div>
                 <div class="pres-tag">Last-minute hotel offers</div>
                 <div class="pres-trait"></div>
                 <p>You are on a site that brings together last-minute hotel offers. Each offer is valid for one night, until midnight, and is published directly by the hotel. You then book on the hotel's official website, with no middleman. No offer for your date? Ask for availability in one click.<?= $avantOuverture ? ' Official opening in January 2027.' : '' ?></p>
